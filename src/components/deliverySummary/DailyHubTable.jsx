@@ -5,7 +5,7 @@ import { Eye, X } from "lucide-react";
 // Date | CPDC | CDC | ... | 10WV | Total. CPDC / CDC (and any other hub)
 // count trips leaving that hub on non-10-wheeler trucks; 10WV counts every
 // 10-wheeler trip. The eye on a count lists those trips with when they
-// were dispatched and when the driver checked out in the app.
+// were dispatched.
 // Backend: daily_table in GET /admin/delivery-summary.
 
 const shortDate = (iso) => {
@@ -78,7 +78,6 @@ function TripsModal({ title, subtitle, trips, onClose }) {
                   "Driver · plate",
                   "Origin",
                   "Dispatched",
-                  "Checked out (app)",
                   "Status",
                 ].map((h) => (
                   <th
@@ -114,19 +113,6 @@ function TripsModal({ title, subtitle, trips, onClose }) {
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-xs">
                     {t.dispatched_at || "-"}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs">
-                    {t.checked_out_at ? (
-                      <span className="font-medium text-success">
-                        {t.checked_out_at}
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-warning/15 px-2 py-0.5 font-semibold text-warning">
-                        {t.checkout_by === "manual"
-                          ? "Manual entry"
-                          : "Done by office"}
-                      </span>
-                    )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-xs text-fg-muted">
                     {STATUS[t.status] || t.status}
