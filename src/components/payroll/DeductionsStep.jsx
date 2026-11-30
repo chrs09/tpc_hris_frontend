@@ -21,6 +21,12 @@ const FIELDS = [
 ];
 
 const GOV = ["sssDeduction", "philhealthDeduction", "pagibigDeduction", "withholdingTax"];
+const GOV_LABELS = [
+  ["sssDeduction", "SSS"],
+  ["philhealthDeduction", "PhilHealth"],
+  ["pagibigDeduction", "Pag-IBIG"],
+  ["withholdingTax", "Tax"],
+];
 
 const peso = (n) =>
   `₱${Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -244,6 +250,12 @@ export default function DeductionsStep({ rows, run, department, cutoffPeriod, on
                   <td className="px-3 py-2 text-right tabular-nums text-fg-muted">{peso(row.grossPay)}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-fg-subtle">
                     {peso(GOV.reduce((s, f) => s + Number(row[f] || 0), 0))}
+                    {/* What it's made of, e.g. "SSS 300.00 · PhilHealth 155.02". */}
+                    {GOV_LABELS.filter(([f]) => Number(row[f]) > 0).map(([f, label]) => (
+                      <span key={f} className="block whitespace-nowrap text-[11px]">
+                        {label} {Number(row[f]).toFixed(2)}
+                      </span>
+                    ))}
                   </td>
                   {FIELDS.map((f) => {
                     const locked = notLast && f.once;

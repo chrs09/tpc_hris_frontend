@@ -3113,7 +3113,7 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
                     </td>
 
                     <td className="px-4 py-3">
-                      {row.isTripBasedEmployee ? (
+                      {row.isTripBasedEmployee && !Number(row.sssDeduction) ? (
                         "--"
                       ) : (
                         <div>
@@ -3149,7 +3149,7 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
                     </td>
 
                     <td className="px-4 py-3">
-                      {row.isTripBasedEmployee ? (
+                      {row.isTripBasedEmployee && !Number(row.philhealthDeduction) ? (
                         "--"
                       ) : (
                         <input
@@ -3171,7 +3171,7 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
                     </td>
 
                     <td className="px-4 py-3">
-                      {row.isTripBasedEmployee ? (
+                      {row.isTripBasedEmployee && !Number(row.pagibigDeduction) ? (
                         "--"
                       ) : (
                         <input
@@ -3193,7 +3193,7 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
                     </td>
 
                     <td className="px-4 py-3">
-                      {row.isTripBasedEmployee ? (
+                      {row.isTripBasedEmployee && !Number(row.withholdingTax) ? (
                         "--"
                       ) : (
                         <input
