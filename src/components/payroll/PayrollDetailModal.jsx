@@ -475,6 +475,30 @@ const PayrollDetailModal = ({
                 </div>
               </div>
 
+              {/* Ticked in HRIS -> Government Contributions, from trip gross. */}
+              {[
+                ["SSS", payroll.sssDeduction],
+                ["PhilHealth", payroll.philhealthDeduction],
+                ["Pag-IBIG", payroll.pagibigDeduction],
+                ["Tax", payroll.withholdingTax],
+              ].some(([, v]) => Number(v) > 0) && (
+                <div className="mt-3 rounded-lg border border-border p-3 text-sm">
+                  <p className="font-semibold">Government deductions</p>
+                  <p className="mt-0.5 text-xs text-fg-muted">
+                    {[
+                      ["SSS", payroll.sssDeduction],
+                      ["PhilHealth", payroll.philhealthDeduction],
+                      ["Pag-IBIG", payroll.pagibigDeduction],
+                      ["Tax", payroll.withholdingTax],
+                    ]
+                      .filter(([, v]) => Number(v) > 0)
+                      .map(([k, v]) => `${k} ₱${Number(v).toFixed(2)}`)
+                      .join(" · ")}
+                    {" · "}from gross ₱{Number(payroll.grossPay || 0).toFixed(2)}
+                  </p>
+                </div>
+              )}
+
               {payroll.workDays > 0 && (
                 <div
                   className={`mt-3 rounded-lg border p-3 text-sm ${

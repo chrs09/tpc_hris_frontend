@@ -27,11 +27,16 @@ export default function GovContributionsStep({ rows, editable, department, cutof
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Trip-based (per trip) people have no contributions.
+  // Per trip (drivers / helpers): only those with a contribution ticked
+  // in HRIS -> Government Contributions.
   const list = useMemo(
     () =>
       (rows || [])
-        .filter((row) => !row.isTripBasedEmployee)
+        .filter(
+          (row) =>
+            !row.isTripBasedEmployee ||
+            Object.values(row.employee?.contributions || {}).some(Boolean),
+        )
         .filter((row) =>
           matchesSearch(search, row.employee?.first_name, row.employee?.last_name, row.employee?.position),
         ),

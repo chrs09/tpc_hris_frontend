@@ -1466,18 +1466,32 @@ const PayrollList = () => {
         let pagibigDeduction = 0;
         let withholdingTax = 0;
 
-        const computedPhilhealth = semiMonthlyBasic * 0.025;
+        // Per-trip drivers / helpers: everything is worked out from this
+        // cutoff's trip pay + Others (their gross), monthly = x2.
+        const tripGross = tripPay + others;
+        const computedPhilhealth = isTripBasedEmployee
+          ? tripGross * 0.025
+          : semiMonthlyBasic * 0.025;
+        const annualForTax = isTripBasedEmployee
+          ? tripGross * 2 * 12
+          : annualBasicForContributions;
         const computedWithholdingTax =
-          annualBasicForContributions > 250000
-            ? ((annualBasicForContributions - 250000) * 0.15) / 12
-            : 0;
+          annualForTax > 250000 ? ((annualForTax - 250000) * 0.15) / 12 : 0;
         const computedPagibig = getPagibigEmployeeShare(
-          monthlyBasicForContributions,
+          isTripBasedEmployee ? tripGross * 2 : monthlyBasicForContributions,
         );
         // SSS basis per payroll type (HRIS -> Government Contributions):
-        // Base Pay (basic only) or Gross Pay.
-        const sssBasisKind = sssBasis[payrollType] === "gross" ? "gross" : "basic";
-        const sssBase = sssBasisKind === "gross" ? grossPay : basicPay;
+        // Base Pay (basic only) or Gross Pay. Per trip: trip gross.
+        const sssBasisKind = isTripBasedEmployee
+          ? "gross"
+          : sssBasis[payrollType] === "gross"
+            ? "gross"
+            : "basic";
+        const sssBase = isTripBasedEmployee
+          ? tripGross
+          : sssBasisKind === "gross"
+            ? grossPay
+            : basicPay;
         const computedSSS = getSSSEmployeeDeduction(sssBase);
         // Where the SSS amount comes from: the bracket that basis falls
         // into (shown next to the deduction).
@@ -1486,34 +1500,31 @@ const PayrollList = () => {
         // Which contributions this employee has (HRIS -> Government
         // Contributions). Unticked = never deducted, even if a value was
         // saved earlier. Older data without ticks: Monthly-paid only.
+        // Per trip: only what's ticked there (no ticks = none).
         const has = (key) =>
           employee.contributions
             ? Boolean(employee.contributions[key])
-            : payrollType === "Monthly";
+            : !isTripBasedEmployee && payrollType === "Monthly";
+        // Saved amount (Contributions step) wins over the table. Per trip,
+        // a saved 0 is from before they had contributions -> use the table.
+        const savedOr = (value, computed) =>
+          value === undefined || (isTripBasedEmployee && !Number(value))
+            ? computed
+            : Number(value);
 
-        sssDeduction = !has("sss")
-          ? 0
-          : adj.sssDeduction !== undefined
-            ? Number(adj.sssDeduction)
-            : computedSSS;
+        sssDeduction = !has("sss") ? 0 : savedOr(adj.sssDeduction, computedSSS);
 
         philhealthDeduction = !has("philhealth")
           ? 0
-          : adj.philhealthDeduction !== undefined
-            ? Number(adj.philhealthDeduction)
-            : computedPhilhealth;
+          : savedOr(adj.philhealthDeduction, computedPhilhealth);
 
         pagibigDeduction = !has("pagibig")
           ? 0
-          : adj.pagibigDeduction !== undefined
-            ? Number(adj.pagibigDeduction)
-            : computedPagibig;
+          : savedOr(adj.pagibigDeduction, computedPagibig);
 
         withholdingTax = !has("tax")
           ? 0
-          : adj.withholdingTax !== undefined
-            ? Number(adj.withholdingTax)
-            : computedWithholdingTax;
+          : savedOr(adj.withholdingTax, computedWithholdingTax);
 
         // Split cutoff: contributions are taken once, in the last part.
         if (employee._segment && !employee._segment.is_last) {
@@ -1534,7 +1545,9 @@ const PayrollList = () => {
         // Loans: once per cutoff, in the last part.
         const loanPart = !employee._segment || employee._segment.is_last;
         const loans = loanInfo[String(employee.id)] || {};
-        const loanBase = isTripBasedEmployee ? tripPay : grossPay - govtDeductions - personalDeduction;
+        const loanBase = isTripBasedEmployee
+          ? tripPay - govtDeductions
+          : grossPay - govtDeductions - personalDeduction;
         const sssLoanCalc = loanPart
           ? getLoan(loans.SSS, adj.sssLoan, adj.savedSssLoan, loanBase)
           : { amount: 0, before: null, after: null };
@@ -1558,7 +1571,7 @@ const PayrollList = () => {
             : cashAdvanceInfo[String(employee.id)],
           employee._segment && !employee._segment.is_last ? {} : adj,
           isTripBasedEmployee
-            ? tripPay - sssLoan - pagibigLoan
+            ? tripPay - govtDeductions - sssLoan - pagibigLoan
             : grossPay - govtDeductions - sssLoan - pagibigLoan - personalDeduction,
         );
         const cashAdvance = ca.cashAdvance;
@@ -1569,7 +1582,7 @@ const PayrollList = () => {
             : tripChargeInfo[String(employee.id)],
           employee._segment && !employee._segment.is_last ? {} : adj,
           (isTripBasedEmployee
-            ? tripPay - sssLoan - pagibigLoan
+            ? tripPay - govtDeductions - sssLoan - pagibigLoan
             : grossPay - govtDeductions - sssLoan - pagibigLoan - personalDeduction) - cashAdvance,
         );
         const tripCharge = charge.tripCharge;
@@ -1712,18 +1725,24 @@ const PayrollList = () => {
             leavePay: 0,
             others,
             othersNote,
-            sssDeduction: 0,
-            philhealthDeduction: 0,
-            pagibigDeduction: 0,
-            withholdingTax: 0,
+            // Ticked in HRIS -> Government Contributions, from trip gross.
+            sssDeduction,
+            sssBracket,
+            sssBase,
+            sssBasisKind,
+            sssComputed: has("sss") ? computedSSS : 0,
+            philhealthDeduction,
+            pagibigDeduction,
+            withholdingTax,
             ...loanFields,
             cashAdvance,
             cashAdvanceBalanceBefore: ca.cashAdvanceBalanceBefore,
             cashAdvanceBalanceAfter: ca.cashAdvanceBalanceAfter,
             ...charge,
             personalDeduction: 0,
-            totalDeductions: sssLoan + pagibigLoan + cashAdvance + tripCharge,
-            netPay: tripPay + others - sssLoan - pagibigLoan - cashAdvance - tripCharge,
+            totalDeductions: govtDeductions + sssLoan + pagibigLoan + cashAdvance + tripCharge,
+            netPay:
+              tripPay + others - govtDeductions - sssLoan - pagibigLoan - cashAdvance - tripCharge,
 
             attendanceCount: records.length,
 
@@ -2009,16 +2028,16 @@ const PayrollList = () => {
   // for the same cutoff updates the existing row instead of duplicating it.
   // One employee's saved payroll record for the active cutoff. Trip-based
   // employees (drivers/helpers) are saved too so their cash advance
-  // deduction is posted; they have no statutory deductions.
+  // deduction is posted; their contributions only when ticked in HRIS.
   const toDeductionPayload = (row) => ({
     cutoff_period: `${activePeriod.cutoffStart}_${activePeriod.cutoffEnd}`,
     employee_id: row.employee.id,
     department,
     gross_pay: row.grossPay,
-    sss_deduction: row.isTripBasedEmployee ? 0 : row.sssDeduction,
-    philhealth_deduction: row.isTripBasedEmployee ? 0 : row.philhealthDeduction,
-    pagibig_deduction: row.isTripBasedEmployee ? 0 : row.pagibigDeduction,
-    withholding_tax: row.isTripBasedEmployee ? 0 : row.withholdingTax || 0,
+    sss_deduction: row.sssDeduction || 0,
+    philhealth_deduction: row.philhealthDeduction || 0,
+    pagibig_deduction: row.pagibigDeduction || 0,
+    withholding_tax: row.withholdingTax || 0,
     sss_loan: row.sssLoan || 0,
     pagibig_loan: row.pagibigLoan || 0,
     other_deduction: row.personalDeduction || 0,
