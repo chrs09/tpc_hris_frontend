@@ -23,5 +23,9 @@ export const getStoreLocationHistory = (id) =>
   api.get(`/admin/stores/${id}/location-history`);
 
 // Move the store to the spot measured from unloading photos.
+// Put an earlier spot back (Location history).
+export const useStoreLocation = (id, latitude, longitude, note) =>
+  api.post(`/admin/stores/${id}/use-location`, { latitude, longitude, note: note || null });
+
 export const applySuggestedStoreLocation = (id) =>
   api.post(`/admin/stores/${id}/use-suggested-location`);

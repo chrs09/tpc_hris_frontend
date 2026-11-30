@@ -10,6 +10,7 @@ import { downloadBlockedReason } from "../../utils/downloadLimit";
 import DateRangeFilter from "../../components/ui/datePicker/DateRangeFilter";
 import { toISODate } from "../../utils/isoDate";
 import DailySummary from "../../components/deliverySummary/DailySummary";
+import DailyHubTable from "../../components/deliverySummary/DailyHubTable";
 
 const getErrorMessage = (error) =>
   error.response?.data?.detail || error.message || "Something went wrong.";
@@ -386,11 +387,15 @@ export default function DeliverySummary() {
           {/* DAILY */}
           <div className="space-y-4">
             <h2 className="text-center text-lg font-bold text-fg">DAILY</h2>
-            <SheetTable
-              head={[`${rangeTitle(range)} · By Date`, "Location", "Total Trips"]}
-              rows={data.by_day.map((r) => [longDate(r.date), r.location, r.trips])}
-              total={data.total_trips}
-            />
+            {data.daily_table ? (
+              <DailyHubTable table={data.daily_table} />
+            ) : (
+              <SheetTable
+                head={[`${rangeTitle(range)} · By Date`, "Location", "Total Trips"]}
+                rows={data.by_day.map((r) => [longDate(r.date), r.location, r.trips])}
+                total={data.total_trips}
+              />
+            )}
           </div>
         </div>
       ) : (

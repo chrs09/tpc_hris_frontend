@@ -7,6 +7,7 @@ import {
 
 import SummaryCard from "../../components/adminTrips/SummaryCards";
 import PendingTripsCard from "../../components/adminTrips/PendingTripsCard";
+import ArchivedTripsList from "../../components/adminTrips/ArchivedTripsList";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 
 // Trip Approvals -- the coordinator's pending/completed approval queue.
@@ -20,6 +21,8 @@ const AdminTrips = () => {
 
   const [completedTrips, setCompletedTrips] = useState([]);
   const [activeTab, setActiveTab] = useState("pending");
+  // Show archived trips (with Restore) instead of the queue.
+  const [showArchived, setShowArchived] = useState(false);
 
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -128,36 +131,61 @@ const AdminTrips = () => {
           Pending Trip Approvals
         </h2>
 
-        <div className="flex gap-2 mb-4">
-          <button
-            onClick={() => setActiveTab("pending")}
-            className={`px-4 py-2 rounded-lg ${
-              activeTab === "pending"
-                ? "bg-primary text-primary-foreground"
-                : "bg-surface-active text-fg-muted"
-            }`}
-          >
-            Pending ({pendingTrips.length})
-          </button>
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          {!showArchived && (
+            <>
+              <button
+                onClick={() => setActiveTab("pending")}
+                className={`px-4 py-2 rounded-lg ${
+                  activeTab === "pending"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-surface-active text-fg-muted"
+                }`}
+              >
+                Pending ({pendingTrips.length})
+              </button>
 
-          <button
-            onClick={() => setActiveTab("completed")}
-            className={`px-4 py-2 rounded-lg ${
-              activeTab === "completed"
-                ? "bg-primary text-primary-foreground"
-                : "bg-surface-active text-fg-muted"
-            }`}
-          >
-            Completed ({completedTrips.length})
-          </button>
+              <button
+                onClick={() => setActiveTab("completed")}
+                className={`px-4 py-2 rounded-lg ${
+                  activeTab === "completed"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-surface-active text-fg-muted"
+                }`}
+              >
+                Completed ({completedTrips.length})
+              </button>
+            </>
+          )}
+          <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm font-medium text-fg-muted">
+            <span>Show archived</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showArchived}
+              aria-label="Show archived trips"
+              onClick={() => setShowArchived((v) => !v)}
+              className={`relative h-6 w-11 rounded-full transition ${showArchived ? "bg-primary" : "bg-surface-active"}`}
+            >
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                  showArchived ? "left-[22px]" : "left-0.5"
+                }`}
+              />
+            </button>
+          </label>
         </div>
 
-        <PendingTripsCard
-          trips={activeTab === "pending" ? pendingTrips : completedTrips}
-          refreshTrips={handleTripApproved}
-          onArchived={handleTripArchived}
-          mode={activeTab}
-        />
+        {showArchived ? (
+          <ArchivedTripsList onRestored={loadTrips} />
+        ) : (
+          <PendingTripsCard
+            trips={activeTab === "pending" ? pendingTrips : completedTrips}
+            refreshTrips={handleTripApproved}
+            onArchived={handleTripArchived}
+            mode={activeTab}
+          />
+        )}
       </div>
     </div>
   );

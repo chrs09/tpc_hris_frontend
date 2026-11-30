@@ -433,7 +433,7 @@ const PendingTripsCard = ({
   const handleArchive = async (trip) => {
     if (
       !(await confirmDialog(
-        `Archive ${trip.trip_code || `Trip #${trip.id}`}? It will be hidden from this list but not deleted -- it can be restored from the database if needed.`,
+        `Archive ${trip.trip_code || `Trip #${trip.id}`}? It will be hidden from this list but not deleted -- turn on Show archived to restore it.`,
       ))
     ) {
       return;

@@ -124,6 +124,10 @@ export const markTripFixed = (tripId, note) =>
 export const archiveTrip = (tripId) =>
   api.post(`/admin/trips/${tripId}/archive`);
 
+// Trip Approvals -> Show archived, and Restore.
+export const getArchivedTrips = () => api.get("/admin/trips/archived");
+export const unarchiveTrip = (tripId) => api.post(`/admin/trips/${tripId}/unarchive`);
+
 // Drivers with no trip currently in progress -- for the trip manager's
 // "Start Trip for Driver" bypass (see POST /driver/trips/start driver_id).
 export const getAvailableDrivers = () => api.get("/admin/trips/available-drivers");
