@@ -79,9 +79,23 @@ const FitBounds = ({ coordinates }) => {
   const map = useMap();
 
   React.useEffect(() => {
-    if (coordinates.length > 0) {
-      map.fitBounds(coordinates, { padding: [50, 50] });
-    }
+    // The modal lays out after the map mounts (phones: map stacked on
+    // top) -- re-measure so tiles fill the box, then fit the route.
+    const fit = () => {
+      map.invalidateSize();
+      if (coordinates.length > 0) {
+        map.fitBounds(coordinates, { padding: [30, 30] });
+      }
+    };
+    fit();
+    const t = setTimeout(fit, 250);
+    const box = map.getContainer();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => map.invalidateSize()) : null;
+    ro?.observe(box);
+    return () => {
+      clearTimeout(t);
+      ro?.disconnect();
+    };
   }, [coordinates, map]);
 
   return null;
@@ -695,8 +709,8 @@ const PendingTripsCard = ({
 
       {/* ======================= REVIEW MODAL ======================= */}
       {showModal && selectedTrip && (
-        <div className="fixed inset-0 bg-black/60 flex justify-center items-center p-4 z-50">
-          <div className="bg-surface border border-border text-fg w-full max-w-6xl max-h-[95vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4">
+          <div className="flex h-full w-full max-w-6xl flex-col overflow-hidden border-border bg-surface text-fg shadow-2xl sm:h-auto sm:max-h-[95vh] sm:rounded-3xl sm:border">
             <input
               ref={replaceInputRef}
               type="file"
@@ -706,10 +720,13 @@ const PendingTripsCard = ({
             />
 
             {/* HEADER */}
-            <div className="flex justify-between items-center p-6 border-b border-border">
-              <h2 className="text-xl font-bold flex items-center gap-3">
+            <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3 sm:items-center sm:p-6">
+              <h2 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-base font-bold sm:text-xl">
                 <FontAwesomeIcon icon={faRoute} />
-                Trip Review — {selectedTrip.trip_code || selectedTrip.ticket_no}
+                <span className="break-all">
+                  <span className="hidden sm:inline">Trip Review — </span>
+                  {selectedTrip.trip_code || selectedTrip.ticket_no}
+                </span>
                 <TripSourceBadge trip={selectedTrip} />
                 <TripUnitTags trip={selectedTrip} />
                 {awaitingManual && <AwaitingSuperadminBadge />}
@@ -717,16 +734,16 @@ const PendingTripsCard = ({
 
               <button
                 onClick={() => setShowModal(false)}
-                className="bg-primary text-primary-foreground hover:bg-primary-hover px-4 py-2 rounded-lg"
+                className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:bg-primary-hover sm:px-4 sm:py-2 sm:text-base"
               >
                 Close
               </button>
             </div>
 
             {/* BODY */}
-            <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
               {/* MAP */}
-              <div className="lg:w-3/5 h-80 lg:h-auto">
+              <div className="relative z-0 h-60 shrink-0 sm:h-80 lg:h-auto lg:w-3/5">
                 <MapContainer
                   center={[10.3157, 123.8854]}
                   zoom={13}
@@ -791,7 +808,7 @@ const PendingTripsCard = ({
               </div>
 
               {/* DETAILS */}
-              <div className="lg:w-2/5 overflow-y-auto p-6">
+              <div className="min-w-0 p-4 sm:p-6 lg:w-2/5 lg:overflow-y-auto">
                 {/* DRIVER */}
                 <div className="flex items-center gap-3 mb-6 text-lg">
                   <FontAwesomeIcon icon={faUser} />
@@ -871,7 +888,7 @@ const PendingTripsCard = ({
 
                     <div className="space-y-2">
                       {/* INVOICE PAGES */}
-                      <div className="flex items-center justify-between gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                         <span className="text-xs text-fg-muted">
                           Invoice ({selectedTrip.invoice_photos?.length || 0}{" "}
                           page{selectedTrip.invoice_photos?.length === 1 ? "" : "s"})
@@ -946,7 +963,7 @@ const PendingTripsCard = ({
                       </div>
 
                       {/* LM PAGES */}
-                      <div className="flex items-center justify-between gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                         <span className="text-xs text-fg-muted">
                           LM ({selectedTrip.lm_photos?.length || 0} page
                           {selectedTrip.lm_photos?.length === 1 ? "" : "s"})
@@ -1021,7 +1038,7 @@ const PendingTripsCard = ({
                       </div>
 
                       {/* LM STAMPED CHECKOUT */}
-                      <div className="flex items-center justify-between gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                         <span className="text-xs text-fg-muted">
                           LM (stamped "checkout")
                         </span>
@@ -1152,10 +1169,10 @@ const PendingTripsCard = ({
                         className="bg-surface-hover border border-border rounded-xl p-4 text-fg"
                       >
                         {/* STORE HEADER */}
-                        <div className="flex justify-between items-start gap-4">
-                          <div className="flex-1">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-semibold">
+                              <p className="break-words font-semibold">
                                 <FontAwesomeIcon
                                   icon={faStore}
                                   className="mr-2"
@@ -1386,7 +1403,7 @@ const PendingTripsCard = ({
                 </div>
 
                 {selectedTrip.return_reason && (
-                  <div className="mb-6 rounded-xl border border-danger/30 bg-danger/10 p-4">
+                  <div className="mb-6 mt-6 rounded-xl border border-danger/30 bg-danger/10 p-4">
                     <p className="text-xs font-semibold uppercase tracking-wide text-danger">
                       Sent Back by Office for Correction
                       {selectedTrip.returned_at && ` -- ${selectedTrip.returned_at}`}
