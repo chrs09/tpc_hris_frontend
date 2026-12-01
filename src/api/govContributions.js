@@ -24,6 +24,11 @@ export const updateGovContribution = async (employeeId, payload) => {
   return res.data;
 };
 
+// Who encoded / changed this employee's numbers, newest first:
+// [{label, old_value, new_value, source, by, at}].
+export const getGovNumberHistory = async (employeeId) =>
+  (await api.get(`/government-contributions/${employeeId}/history`)).data;
+
 // One tick for many employees: flag = has_sss | has_philhealth | ...
 export const bulkUpdateGovContributions = async (employeeIds, flag, value) => {
   const res = await api.put("/government-contributions", {

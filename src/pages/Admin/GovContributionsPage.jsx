@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { History, X } from "lucide-react";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
 import { confirmDialog } from "../../components/ui/dialog/dialogService";
@@ -8,10 +9,76 @@ import { matchesSearch } from "../../utils/search";
 import {
   bulkUpdateGovContributions,
   getGovContributions,
+  getGovNumberHistory,
   getSssBasis,
   saveSssBasis,
   updateGovContribution,
 } from "../../api/govContributions";
+
+// Every change of one employee's SSS / PhilHealth / Pag-IBIG / TIN.
+function NumberHistoryModal({ row, onClose }) {
+  const [items, setItems] = useState(null);
+  useEffect(() => {
+    getGovNumberHistory(row.employee_id)
+      .then(setItems)
+      .catch(() => {
+        toast.error("Couldn't load the history.");
+        setItems([]);
+      });
+  }, [row.employee_id]);
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-t-2xl border border-border bg-surface text-fg shadow-2xl sm:rounded-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+          <div>
+            <h3 className="text-base font-semibold">Government numbers history</h3>
+            <p className="text-xs text-fg-subtle">{row.name} · who encoded or changed each number</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-lg p-1.5 text-fg-muted hover:bg-surface-hover hover:text-fg"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <div className="overflow-auto px-5 py-4">
+          {items === null ? (
+            <p className="text-sm text-fg-subtle">Loading...</p>
+          ) : items.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-fg-subtle">
+              No changes logged yet. Numbers typed before this log started don&apos;t have a name.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {items.map((c) => (
+                <li key={c.id} className="rounded-xl border border-border p-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">{c.label}</span>
+                    <span className="text-xs text-fg-subtle">{c.at}</span>
+                  </div>
+                  <p className="mt-1 break-all">
+                    <span className="text-fg-subtle line-through">{c.old_value || "blank"}</span>
+                    {" → "}
+                    <span className="font-medium">{c.new_value || "blank (removed)"}</span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-fg-muted">
+                    by <b>{c.by || "unknown"}</b>
+                    {c.source ? ` · in ${c.source}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const SSS_BASIS_OPTIONS = [
   { value: "basic", label: "Base Pay" },
@@ -101,6 +168,7 @@ export default function GovContributionsPage() {
   const [missing, setMissing] = useState("all"); // all | no_number
   const [saving, setSaving] = useState({}); // `${id}:${field}` -> true
   const [drafts, setDrafts] = useState({}); // `${id}:${number}` -> text
+  const [historyRow, setHistoryRow] = useState(null);
 
   useEffect(() => {
     getGovContributions()
@@ -288,6 +356,13 @@ export default function GovContributionsPage() {
                     <p className="text-xs text-fg-subtle">
                       {[row.department, row.position].filter(Boolean).join(" · ") || "—"}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryRow(row)}
+                      className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                    >
+                      <History size={12} /> History
+                    </button>
                   </td>
                   <td className="px-4 py-3 text-xs text-fg-muted">{row.payroll_type || "—"}</td>
                   {CONTRIBUTIONS.map((c) => {
@@ -319,6 +394,14 @@ export default function GovContributionsPage() {
                           }`}
                         />
                         {noNumber && <p className="mt-0.5 text-[10px] text-warning">No number yet</p>}
+                        {row.encoded?.[c.number] && (
+                          <p
+                            className="mt-0.5 w-40 truncate text-[10px] text-fg-subtle"
+                            title={`Last changed by ${row.encoded[c.number].by || "unknown"} on ${row.encoded[c.number].at}`}
+                          >
+                            by {row.encoded[c.number].by || "unknown"} · {row.encoded[c.number].at}
+                          </p>
+                        )}
                       </td>
                     );
                   })}
@@ -332,6 +415,7 @@ export default function GovContributionsPage() {
         Changes save right away. Payroll uses them the next time a pay run is generated; runs
         already generated keep their figures (fix them at the pay run&apos;s Contributions step).
       </p>
+      {historyRow && <NumberHistoryModal row={historyRow} onClose={() => setHistoryRow(null)} />}
     </div>
   );
 }

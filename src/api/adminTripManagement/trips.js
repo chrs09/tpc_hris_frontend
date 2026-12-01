@@ -90,6 +90,15 @@ export const addTripFiles = (tripId, documentType, photos, stopId = null) => {
 // Removes an extra Invoice / LM page (at least one stays).
 export const removeTripFile = (fileId) => api.delete(`/admin/trips/files/${fileId}`);
 
+// A store left off the dispatch: add it as the last stop, with its own
+// shipment number if it has one (see add_trip_store in app/api/admin/trips.py).
+export const addTripStore = (tripId, storeId, shipmentNumber, reason) =>
+  api.post(`/admin/trips/${tripId}/add-store`, {
+    store_id: storeId,
+    shipment_number: shipmentNumber,
+    reason,
+  });
+
 // A wrong store on a trip in progress: swap a stop that isn't delivered
 // yet for the right store (see change_trip_store in app/api/admin/trips.py).
 export const changeTripStore = (tripId, oldStoreId, newStoreId, reason) =>

@@ -15,6 +15,7 @@ import "leaflet/dist/leaflet.css";
 import { FileText, Eye } from "lucide-react";
 import { reviewTrip } from "../../api/adminTripManagement/trips";
 import { TripSourceBadge } from "./TripHelpers";
+import AddStoreModal from "./AddStoreModal";
 
 /* Leaflet icon fix -- same as PendingTripsCard.jsx/FinanceReviewCard.jsx */
 delete L.Icon.Default.prototype._getIconUrl;
@@ -75,6 +76,7 @@ export default function TripGpsLogsModal({ tripId, onClose }) {
   const [refreshing, setRefreshing] = useState(false);
   const [activePhoto, setActivePhoto] = useState(null); // { url, label } | null
   const [photoZoom, setPhotoZoom] = useState(1);
+  const [addingStore, setAddingStore] = useState(false);
 
   // Opens the photo viewer, always starting at 100% zoom so the
   // previous photo's zoom level doesn't carry over to the next one.
@@ -293,10 +295,21 @@ export default function TripGpsLogsModal({ tripId, onClose }) {
                     <p className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">
                       Delivery Stops
                     </p>
-                    <p className="text-xs text-fg-subtle">
-                      {data.completed_stops ?? 0}/{data.total_stops ?? 0}{" "}
-                      delivered
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs text-fg-subtle">
+                        {data.completed_stops ?? 0}/{data.total_stops ?? 0}{" "}
+                        delivered
+                      </p>
+                      {data.can_add_store && (
+                        <button
+                          type="button"
+                          onClick={() => setAddingStore(true)}
+                          className="rounded-lg border border-primary px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10"
+                        >
+                          + Add store
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <ol className="mt-3 space-y-0">
@@ -730,6 +743,20 @@ export default function TripGpsLogsModal({ tripId, onClose }) {
             </div>
           </div>
         </div>
+      )}
+
+      {addingStore && data && (
+        <AddStoreModal
+          trip={{
+            id: tripId,
+            trip_code: data.trip_code || data.ticket_no,
+            driver_name: [data.driver_first_name, data.driver_last_name].filter(Boolean).join(" "),
+            store_ids: (data.planned_stores || []).map((s) => s.store_id),
+            store_names: (data.planned_stores || []).map((s) => s.store_name),
+          }}
+          onClose={() => setAddingStore(false)}
+          onAdded={() => loadLogs(true)}
+        />
       )}
     </div>
   );
