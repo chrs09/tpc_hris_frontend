@@ -161,6 +161,33 @@ const SectionHeader = ({ children }) => (
   </h3>
 );
 
+// Payslip sheet rows (per-trip layout): label | amount cell.
+const SheetRow = ({ label, value, strong, red, sub }) => (
+  <div
+    className={`grid grid-cols-[1fr_44%] border-b border-gray-300 ${strong ? "font-bold" : ""}`}
+  >
+    <span className="truncate px-1 py-[2px]">
+      {label}
+      {sub ? <span className="ml-1 font-normal text-gray-600">{sub}</span> : null}
+    </span>
+    <span
+      className={`bg-[#fff2cc] px-1 py-[2px] text-right tabular-nums ${
+        strong ? "bg-[#e2efda]" : ""
+      } ${red ? "text-red-600" : ""}`}
+    >
+      {value}
+    </span>
+  </div>
+);
+
+const SheetInfo = ({ label, value }) => (
+  <div className="grid grid-cols-[42%_1fr] border-b border-gray-300">
+    <span className="px-1 py-[2px] font-bold">{label}</span>
+    <span className="truncate bg-[#fff2cc] px-1 py-[2px]">{value}</span>
+  </div>
+);
+
+
 // =====================================================
 // PAYROLL SLIP
 // =====================================================
@@ -434,206 +461,155 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
   // ===================================================
 
   if (isTripBasedEmployee) {
-    return (
-      <article
-        className="
-          payslip-card
-          relative
-          overflow-hidden
-          border
-          border-black
-          bg-white
-          text-[9px]
-          leading-tight
-          text-black
-        "
-      >
-        <PayslipWatermark text={watermarkText} />
-        {/* HEADER */}
+    // Layout of the company's payslip sheet (TYTAN PRIME CORPORATION /
+    // EMPLOYEE PAYSLIP): trips by their place in the day (1st ... 4th+,
+    // with the count), allowance, rest day / holiday pay and Others under
+    // Earnings; incentives in their own block; total gross / net include
+    // the incentives (what the employee takes home).
+    const trips = payroll.tripBreakdown || [];
+    const slot = (t) => Math.min(Number(t.tripSequence) || 1, 4);
+    const tripLines = [1, 2, 3, 4].map((n) => {
+      const list = trips.filter((t) => slot(t) === n);
+      const amount = list.reduce(
+        (s, t) => s + Number(t.baseRate ?? t.rate ?? 0) - Number(t.rateParts?.allowance || 0),
+        0,
+      );
+      return {
+        label: `${["1st", "2nd", "3rd", "4th"][n - 1]}${n === 4 ? "+" : ""} Trip Pay`,
+        count: list.length,
+        amount,
+      };
+    });
+    const tripAllowance = trips.reduce((s, t) => s + Number(t.rateParts?.allowance || 0), 0);
+    const holidayTripPay = trips
+      .filter((t) => Number(t.premium) > 0 && /holiday/i.test(t.premiumLabel || ""))
+      .reduce((s, t) => s + Number(t.premium), 0);
+    const restDayTripPay = trips
+      .filter((t) => Number(t.premium) > 0 && !/holiday/i.test(t.premiumLabel || ""))
+      .reduce((s, t) => s + Number(t.premium), 0);
+    const incentiveLines = (payroll.incentiveLines || []).filter((l) => Number(l.amount) > 0);
+    const totalGross = grossPay + incentivesPay + reimbursementsPay;
+    const totalNet = netPay + incentivesPay + reimbursementsPay;
+    const caBefore =
+      payroll.cashAdvanceBalanceBefore != null ? Number(payroll.cashAdvanceBalanceBefore) : null;
+    const otherDed = sssLoan + pagibigLoan + personalDeduction;
+    const peso = (v) => (Number(v) ? formatCurrency(v) : "-");
+    const department = employee.department || employee.payroll_group || "—";
 
-        <div className="bg-[#548235] py-1 text-center text-[10px] font-bold text-white">
+    return (
+      <article className="payslip-card relative overflow-hidden border border-black bg-white text-[9px] leading-tight text-black">
+        <PayslipWatermark text={watermarkText} />
+
+        <div className="bg-[#00862b] py-1 text-center text-[13px] font-bold tracking-wide text-white">
           TYTAN PRIME CORPORATION
+        </div>
+        <div className="bg-[#4472c4] py-0.5 text-center text-[9px] font-bold text-white">
+          EMPLOYEE PAYSLIP
         </div>
 
         {/* EMPLOYEE INFORMATION */}
-
-        <div className="grid grid-cols-2 gap-x-4 px-2 pt-1">
-          <div className="grid grid-cols-[58px_1fr] gap-y-0.5">
-            <span className="font-bold">Employee</span>
-
-            <span className="border-b border-black">{employeeName}</span>
-
-            <span className="font-bold">ID</span>
-
-            <span className="border-b border-black">{employeeId}</span>
+        <div className="grid grid-cols-2 gap-x-4 px-2 pt-2">
+          <div>
+            <SheetInfo label="Employee Name:" value={employeeName} />
+            <SheetInfo label="Position:" value={position} />
+            <SheetInfo label="Payroll Period:" value={activePeriod.label} />
           </div>
-
-          <div className="grid grid-cols-[58px_1fr] gap-y-0.5">
-            <span className="font-bold">Period</span>
-
-            <span className="border-b border-black text-right">
-              {activePeriod.label}
-            </span>
-
-            <span className="font-bold">Position</span>
-
-            <span className="border-b border-black">{position}</span>
+          <div>
+            <SheetInfo label="Employee ID:" value={employeeId} />
+            <SheetInfo label="Department:" value={department} />
+            <SheetInfo label="Pay Date:" value={activePeriod.payoutDate || "—"} />
           </div>
         </div>
 
-        {/* CONTENT */}
-
-        <div className="grid grid-cols-2 gap-x-4 px-2 pt-1">
-          {/* LEFT */}
-
+        <div className="grid grid-cols-2 gap-x-4 px-2 pt-2">
+          {/* EARNINGS */}
           <section>
-            <SectionHeader>Earnings</SectionHeader>
-
-            <PayslipValue label="Total Trips" value={payroll.totalTrips || 0} />
-
-            <PayslipValue
-              label="Trip Pay"
-              value={payroll.tripPay}
-              isMoney
-              bold
-            />
-
-            {payroll.tripPremiumPay > 0 && (
-              <PayslipValue
-                label="incl. Rest Day / Holiday"
-                value={payroll.tripPremiumPay}
-                isMoney
+            <div className="bg-[#548235] px-1 py-[2px] font-bold text-white">EARNINGS</div>
+            {tripLines.map((l) => (
+              <SheetRow
+                key={l.label}
+                label={l.label}
+                sub={l.count ? `(${l.count} trip${l.count === 1 ? "" : "s"})` : null}
+                value={peso(l.amount)}
               />
-            )}
-
+            ))}
             {otherEarnings > 0 && (
-              <PayslipValue
-                label={payroll.othersNote ? `Others (${payroll.othersNote})` : "Others"}
-                value={otherEarnings}
-                isMoney
-              />
+              <SheetRow label={payroll.othersNote || "Others"} value={peso(otherEarnings)} />
             )}
+            <SheetRow label="Allowances" value={peso(tripAllowance)} />
+            <SheetRow label="Holiday Pay" value={peso(holidayTripPay)} />
+            <SheetRow label="Rest Day Pay" value={peso(restDayTripPay)} />
 
-            <PayslipValue
-              label="Total Earnings"
-              value={grossPay}
-              isMoney
-              bold
-            />
+            <div className="mt-0.5 bg-yellow-300 px-1 py-[2px]">Incentives</div>
+            {incentiveLines.length ? (
+              incentiveLines.map((l, i) => (
+                <SheetRow
+                  key={`${l.program_name}-${i}`}
+                  label={l.program_name || l.run_name || "Incentive"}
+                  value={peso(l.amount)}
+                />
+              ))
+            ) : (
+              <SheetRow label="—" value="-" />
+            )}
+            {reimbursementsPay > 0 && <SheetRow label="Reimbursements" value={peso(reimbursementsPay)} />}
+
+            <div className="mt-1">
+              <SheetRow label="TOTAL GROSS PAY" value={formatCurrency(totalGross)} strong />
+              <SheetRow label="TOTAL NET PAY" value={formatCurrency(totalNet)} strong />
+            </div>
           </section>
 
-          {/* RIGHT */}
-
+          {/* DEDUCTIONS */}
           <section>
-            <SectionHeader>Deductions</SectionHeader>
-
-            <PayslipValue label="SSS" value={sss} isMoney negative />
-
-            <PayslipValue
-              label="PhilHealth"
-              value={philhealth}
-              isMoney
-              negative
-            />
-
-            <PayslipValue label="Pag-IBIG" value={pagibig} isMoney negative />
-
-            <PayslipValue
-              label="Withholding Tax"
-              value={withholdingTax}
-              isMoney
-              negative
-            />
-
-            <PayslipValue
-              label="Cash Advance"
-              value={cashAdvance}
-              isMoney
-              negative
-            />
-
+            <div className="bg-[#c00000] px-1 py-[2px] font-bold text-white">DEDUCTIONS</div>
+            <SheetRow label="SSS" value={peso(sss)} />
+            <SheetRow label="PhilHealth" value={peso(philhealth)} />
+            <SheetRow label="Pag-IBIG" value={peso(pagibig)} />
+            <SheetRow label="Withholding Tax" value={peso(withholdingTax)} />
+            <SheetRow label="Cash Advance" value={peso(cashAdvance)} />
             {(tripCharge > 0 || tripChargeBalanceAfter != null) && (
-              <PayslipValue
-                label="Trip Charges"
-                value={tripCharge}
-                isMoney
-                negative
-              />
+              <SheetRow label="Trip Charges" value={peso(tripCharge)} />
             )}
+            <SheetRow label="Other Deductions" value={peso(otherDed)} />
 
-            <PayslipValue
-              label="Other Deductions"
-              value={totalOtherDeductions - cashAdvance - tripCharge}
-              isMoney
-              negative
-            />
-
-            <PayslipValue
-              label="Total Deductions"
-              value={totalDeductions}
-              isMoney
-              negative
-              bold
-            />
-
-            {cashAdvanceBalanceAfter != null && (
-              <PayslipValue
-                label="CA Balance Left"
-                value={cashAdvanceBalanceAfter}
-                isMoney
-              />
-            )}
-
-            {tripChargeBalanceAfter != null && (
-              <PayslipValue
-                label="Charges Left"
-                value={tripChargeBalanceAfter}
-                isMoney
-              />
-            )}
+            <div className="mt-1">
+              <SheetRow label="TOTAL DEDUCTIONS" value={formatCurrency(totalDeductions)} strong />
+              {caBefore != null && (
+                <>
+                  <SheetRow label="Cash Advance Current" value={formatCurrency(caBefore)} strong />
+                  <SheetRow
+                    label="Cash Advance Balance"
+                    value={
+                      cashAdvanceBalanceAfter
+                        ? `(${formatCurrency(cashAdvanceBalanceAfter)})`
+                        : formatCurrency(0)
+                    }
+                    strong
+                    red={Boolean(cashAdvanceBalanceAfter)}
+                  />
+                </>
+              )}
+              {tripChargeBalanceAfter != null && (
+                <SheetRow label="Charges Left" value={formatCurrency(tripChargeBalanceAfter)} />
+              )}
+            </div>
           </section>
         </div>
 
-        {/* NET PAY */}
-
-        <div className="mx-2 mt-1 grid grid-cols-[1fr_auto] items-center border-2 border-black px-2 py-1">
-          <span className="font-bold">NET PAY</span>
-
-          <span className="text-[12px] font-bold tabular-nums">
-            {formatCurrency(netPay)}
-          </span>
-        </div>
-
-        {(incentivesPay > 0 || reimbursementsPay > 0) && (
-          <div className="mx-2 mt-1 grid grid-cols-[1fr_auto] gap-x-2 px-2 text-[9px]">
-            {incentivesPay > 0 && (
-              <>
-                <span>Incentives (separate)</span>
-                <span className="tabular-nums">{formatCurrency(incentivesPay)}</span>
-              </>
-            )}
-            {reimbursementsPay > 0 && (
-              <>
-                <span>Reimbursements</span>
-                <span className="tabular-nums">{formatCurrency(reimbursementsPay)}</span>
-              </>
-            )}
-            <span className="font-bold">TOTAL TAKE-HOME</span>
-            <span className="font-bold tabular-nums">
-              {formatCurrency(netPay + incentivesPay + reimbursementsPay)}
-            </span>
+        {/* SIGNATURES */}
+        <div className="grid grid-cols-2 gap-x-4 px-2 pt-4 text-[8px]">
+          <div className="space-y-2">
+            <p>Prepared by: <span className="inline-block w-28 border-b border-black" /></p>
+            <p>Date: <span className="inline-block w-36 border-b border-black" /></p>
           </div>
-        )}
-
-        {/* SIGNATURE */}
-
-        <div className="mt-2 px-2 text-[7px]">
-          <div className="w-40 border-t border-black pt-0.5">
-            Employee Signature
+          <div className="space-y-2">
+            <p>Received by: <span className="inline-block w-28 border-b border-black" /></p>
+            <p>Employee Signature: <span className="inline-block w-20 border-b border-black" /></p>
           </div>
         </div>
 
-        <p className="px-2 pb-0.5 pt-0.5 text-[6px] text-gray-500">
+        <p className="px-2 pb-0.5 pt-1 text-[6px] text-gray-500">
           Payslip #{index + 1}
           {" • "}
           Payout: {activePeriod.payoutDate}
@@ -1095,10 +1071,10 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
     : null;
 
   // ===================================================
-  // THREE PAYSLIPS PER LONG BOND PAPER
+  // TWO PAYSLIPS PER LONG BOND PAPER
   // ===================================================
 
-  const SLIPS_PER_PAGE = 3;
+  const SLIPS_PER_PAGE = 2;
 
   const payslipPages = payrolls.reduce((pages, payroll, index) => {
     if (index % SLIPS_PER_PAGE === 0) {
@@ -1243,7 +1219,7 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
 
 
           /*
-           * THREE PAYSLIPS PER LONG BOND PAPER
+           * TWO PAYSLIPS PER LONG BOND PAPER
            *
            * Long bond: 8.5 × 13 inches, 0.15in page margin
            * -> usable height = 12.7in.
@@ -1307,11 +1283,11 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
 
           width: 100% !important;
 
-          height: 4.15in !important;
+          height: 6.25in !important;
 
-          min-height: 4.15in !important;
+          min-height: 6.25in !important;
 
-          max-height: 4.15in !important;
+          max-height: 6.25in !important;
 
           margin: 0 !important;
 
