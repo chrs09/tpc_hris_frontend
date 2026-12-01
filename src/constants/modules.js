@@ -236,6 +236,12 @@ export const MODULE_GROUPS = [
         key: "finance_expenses",
         label: "Expenses",
         path: "/dashboard/finance/expenses",
+        // Expense steps: Create -> Receive -> Pay. Pay is the Finance head
+        // (head of the Finance box on the Org Chart) or superadmin.
+        children: [
+          { key: "expense_create", label: "Create (encode the receipt / details)" },
+          { key: "expense_receive", label: "Receive (confirm or return)" },
+        ],
       },
       {
         key: "cash_advance",

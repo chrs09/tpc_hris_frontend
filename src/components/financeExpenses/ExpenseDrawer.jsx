@@ -313,6 +313,13 @@ export default function ExpenseDrawer({
   onClose,
   onSave,
   saving = false,
+  // Steps (Create -> Receive -> Pay): which parts this person may change
+  // now, a note at the top (step, returned reason...) and step buttons.
+  canEditDetails = true,
+  canEditPayment = true,
+  showPayment = true,
+  stepInfo = null,
+  stepActions = null,
 }) {
   // Suppliers list (Trip Management -> Suppliers): pick one for the
   // Supplier field and see its type, category, TIN and VAT status.
@@ -383,6 +390,9 @@ export default function ExpenseDrawer({
   const [enhancedModalOpen, setEnhancedModalOpen] = useState(false);
 
   const isView = mode === "view";
+  // Create: the first box only. Each step locks the part it doesn't own.
+  const detailsRO = isView || !canEditDetails;
+  const payRO = isView || !canEditPayment;
 
   const update = (field, value) => {
     setForm((prev) => ({
@@ -757,6 +767,7 @@ export default function ExpenseDrawer({
 
         {/* Content */}
         <div className="flex-1 space-y-5 overflow-y-auto p-6">
+          {stepInfo}
           {/* ==============================
               EXPENSE DETAILS
           ============================== */}
@@ -765,14 +776,14 @@ export default function ExpenseDrawer({
             {/* Receipt Image */}
             <div className="md:col-span-2">
               <div className="flex flex-col gap-1.5">
-                {!isView && (
+                {!detailsRO && (
                   <span className="text-xs text-fg-subtle">
                     Upload first: the fields below are filled from the receipt, with other possible
                     values under each field.
                   </span>
                 )}
 
-                {!isView && (
+                {!detailsRO && (
                   <input
                     type="file"
                     accept="image/*"
@@ -811,7 +822,7 @@ export default function ExpenseDrawer({
                       />
                     </button>
 
-                    {!isView && (
+                    {!detailsRO && (
                       <button
                         type="button"
                         onClick={removeImage}
@@ -822,7 +833,7 @@ export default function ExpenseDrawer({
                       </button>
                     )}
 
-                    {isView && (
+                    {detailsRO && (
                       <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-lg bg-black/75 px-3 py-1.5 text-xs font-medium text-white">
                         Click image to enlarge
                       </div>
@@ -890,7 +901,7 @@ export default function ExpenseDrawer({
           <Section title="Expense Details">
             <SelectField
               label="Payment Type"
-              disabled={isView}
+              disabled={detailsRO}
               value={form.paymentType || "PO"}
               options={["PO", "Cash"]}
               onChange={handlePaymentTypeChange}
@@ -906,7 +917,7 @@ export default function ExpenseDrawer({
             <Field
               label="Invoice Date"
               type="date"
-              disabled={isView}
+              disabled={detailsRO}
               value={form.invoiceDate?.slice(0, 10)}
               onChange={(v) => update("invoiceDate", v)}
               suggestions={ocrSuggestions.invoiceDate}
@@ -917,7 +928,7 @@ export default function ExpenseDrawer({
             {form.paymentType === "PO" && (
               <Field
                 label="PO #"
-                disabled={isView}
+                disabled={detailsRO}
                 value={form.poNumber}
                 onChange={(v) => update("poNumber", v)}
                 suggestions={ocrSuggestions.poNumber}
@@ -927,12 +938,12 @@ export default function ExpenseDrawer({
             <div className="flex flex-col gap-1.5">
               <Field
                 label="Supplier"
-                disabled={isView}
+                disabled={detailsRO}
                 value={form.supplier}
                 onChange={(v) => update("supplier", v)}
                 suggestions={ocrSuggestions.supplier}
               />
-              {!isView && supplierList.length > 0 && (
+              {!detailsRO && supplierList.length > 0 && (
                 <SearchSelect
                   value={null}
                   options={supplierList}
@@ -947,7 +958,7 @@ export default function ExpenseDrawer({
 
             <Field
               label="Invoice Number"
-              disabled={isView}
+              disabled={detailsRO}
               value={form.invoiceNumber}
               onChange={(v) => update("invoiceNumber", v)}
               suggestions={ocrSuggestions.invoiceNumber}
@@ -969,7 +980,7 @@ export default function ExpenseDrawer({
                   </p>
                 </div>
 
-                {!isView && (
+                {!detailsRO && (
                   <button
                     type="button"
                     onClick={addItem}
@@ -1005,7 +1016,7 @@ export default function ExpenseDrawer({
                         Amount
                       </th>
 
-                      {!isView && (
+                      {!detailsRO && (
                         <th className="w-16 px-3 py-3 text-center text-xs font-semibold text-fg-subtle">
                           Action
                         </th>
@@ -1021,7 +1032,7 @@ export default function ExpenseDrawer({
                       >
                         {/* Particulars */}
                         <td className="px-3 py-3">
-                          {isView ? (
+                          {detailsRO ? (
                             <span className="text-sm text-fg-muted">
                               {item.particulars || "—"}
                             </span>
@@ -1045,7 +1056,7 @@ export default function ExpenseDrawer({
 
                         {/* Quantity */}
                         <td className="px-3 py-3">
-                          {isView ? (
+                          {detailsRO ? (
                             <span className="text-sm text-fg-muted">
                               {item.qty ?? "—"}
                             </span>
@@ -1070,7 +1081,7 @@ export default function ExpenseDrawer({
 
                         {/* Unit */}
                         <td className="px-3 py-3">
-                          {isView ? (
+                          {detailsRO ? (
                             <span className="text-sm text-fg-muted">
                               {item.unit || "—"}
                             </span>
@@ -1093,7 +1104,7 @@ export default function ExpenseDrawer({
 
                         {/* Unit Price */}
                         <td className="px-3 py-3">
-                          {isView ? (
+                          {detailsRO ? (
                             <span className="text-sm text-fg-muted">
                               {Number(
                                 item.unitPrice || 0,
@@ -1135,7 +1146,7 @@ export default function ExpenseDrawer({
                         </td>
 
                         {/* Action */}
-                        {!isView && (
+                        {!detailsRO && (
                           <td className="px-3 py-3 text-center">
                             <button
                               type="button"
@@ -1194,21 +1205,21 @@ export default function ExpenseDrawer({
 
             <Field
               label="Responsible"
-              disabled={isView}
+              disabled={detailsRO}
               value={form.responsible}
               onChange={(value) => update("responsible", value)}
             />
 
             <Field
               label="Additional Details"
-              disabled={isView}
+              disabled={detailsRO}
               value={form.additionalDetails}
               onChange={(value) => update("additionalDetails", value)}
             />
 
             <SelectField
               label="Category"
-              disabled={isView}
+              disabled={detailsRO}
               value={form.category}
               options={categories}
               onChange={(value) => update("category", value)}
@@ -1216,7 +1227,7 @@ export default function ExpenseDrawer({
 
             <SelectField
               label="Account"
-              disabled={isView}
+              disabled={detailsRO}
               value={form.account}
               options={accounts}
               onChange={(value) => update("account", value)}
@@ -1230,14 +1241,14 @@ export default function ExpenseDrawer({
           <Section title="Request / Receiving">
             <Field
               label="Requested By"
-              disabled={isView}
+              disabled={detailsRO}
               value={form.requestedBy}
               onChange={(value) => update("requestedBy", value)}
             />
 
             <Field
               label="Received By"
-              disabled={isView}
+              disabled={detailsRO}
               value={form.receivedBy}
               onChange={(value) => update("receivedBy", value)}
             />
@@ -1245,7 +1256,7 @@ export default function ExpenseDrawer({
             <div className="md:col-span-2">
               <Field
                 label="Notes"
-                disabled={isView}
+                disabled={detailsRO}
                 value={form.notes}
                 onChange={(value) => update("notes", value)}
               />
@@ -1256,12 +1267,12 @@ export default function ExpenseDrawer({
               COUNTERING
           ============================== */}
 
-          {form.paymentType === "PO" && (
+          {showPayment && form.paymentType === "PO" && (
             <Section title="Countering">
               <Field
                 label="Date Countered"
                 type="date"
-                disabled={isView}
+                disabled={payRO}
                 value={form.dateCountered?.slice(0, 10)}
                 onChange={(value) =>
                   update("dateCountered", value)
@@ -1270,7 +1281,7 @@ export default function ExpenseDrawer({
 
               <Field
                 label="Counter #"
-                disabled={isView}
+                disabled={payRO}
                 value={form.counterNumber}
                 onChange={(value) =>
                   update("counterNumber", value)
@@ -1283,12 +1294,12 @@ export default function ExpenseDrawer({
               PAYMENT
           ============================== */}
 
-          {form.paymentType === "PO" && (
+          {showPayment && form.paymentType === "PO" && (
             <Section title="Payment">
               <Field
                 label="Date Paid"
                 type="date"
-                disabled={isView}
+                disabled={payRO}
                 value={form.datePaid?.slice(0, 10)}
                 onChange={(value) =>
                   update("datePaid", value)
@@ -1297,7 +1308,7 @@ export default function ExpenseDrawer({
 
               <Field
                 label="Bank"
-                disabled={isView}
+                disabled={payRO}
                 value={form.bank}
                 onChange={(value) =>
                   update("bank", value)
@@ -1306,7 +1317,7 @@ export default function ExpenseDrawer({
 
               <Field
                 label="Check #"
-                disabled={isView}
+                disabled={payRO}
                 value={form.checkNumber}
                 onChange={(value) =>
                   update("checkNumber", value)
@@ -1316,7 +1327,7 @@ export default function ExpenseDrawer({
               <Field
                 label="Check Amount"
                 type="number"
-                disabled={isView}
+                disabled={payRO}
                 value={form.checkAmount}
                 onChange={(value) =>
                   update("checkAmount", value)
@@ -1325,7 +1336,7 @@ export default function ExpenseDrawer({
 
               <Field
                 label="Receipt #2"
-                disabled={isView}
+                disabled={payRO}
                 value={form.receiptNumber2}
                 onChange={(value) =>
                   update("receiptNumber2", value)
@@ -1338,11 +1349,11 @@ export default function ExpenseDrawer({
               ACCOUNTS PAYABLE
           ============================== */}
 
-          {form.paymentType === "PO" && (
+          {showPayment && form.paymentType === "PO" && (
             <Section title="Accounts Payable">
               <SelectField
                 label="Status"
-                disabled={isView}
+                disabled={payRO}
                 value={form.status || "Pending"}
                 options={statuses}
                 onChange={(value) =>
@@ -1353,7 +1364,7 @@ export default function ExpenseDrawer({
               <Field
                 label="AP"
                 type="number"
-                disabled={isView}
+                disabled={payRO}
                 value={form.ap}
                 onChange={(value) =>
                   update("ap", value)
@@ -1363,7 +1374,7 @@ export default function ExpenseDrawer({
               <div className="md:col-span-2">
                 <Field
                   label="Remarks"
-                  disabled={isView}
+                  disabled={payRO}
                   value={form.remarks}
                   onChange={(value) =>
                     update("remarks", value)
@@ -1377,12 +1388,12 @@ export default function ExpenseDrawer({
               CASH REMARKS
           ============================== */}
 
-          {form.paymentType === "Cash" && (
+          {showPayment && form.paymentType === "Cash" && (
             <Section title="Remarks">
               <div className="md:col-span-2">
                 <Field
                   label="Remarks"
-                  disabled={isView}
+                  disabled={payRO}
                   value={form.remarks}
                   onChange={(value) =>
                     update("remarks", value)
@@ -1394,7 +1405,8 @@ export default function ExpenseDrawer({
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end gap-3 border-t border-border bg-surface px-6 py-4">
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border bg-surface px-6 py-4">
+          {stepActions && <div className="mr-auto flex flex-wrap gap-2">{stepActions}</div>}
           <button
             type="button"
             onClick={onClose}
@@ -1404,7 +1416,7 @@ export default function ExpenseDrawer({
             {isView ? "Close" : "Cancel"}
           </button>
 
-          {!isView && (
+          {!isView && (canEditDetails || canEditPayment) && (
             <button
               type="button"
               onClick={save}

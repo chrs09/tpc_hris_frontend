@@ -54,6 +54,26 @@ export const extractFinanceExpenseReceipt = (file) => {
 };
 
 // =========================================================
+// STEPS: Create -> Receive -> Pay (app/services/expense_steps.py)
+// =========================================================
+
+// { create, receive, pay, superadmin } for the logged-in user.
+export const getExpenseStepPermissions = () =>
+  api.get("/finance/expenses/steps/permissions");
+
+export const receiveExpense = (expenseId) =>
+  api.post(`/finance/expenses/${expenseId}/receive`);
+
+export const returnExpense = (expenseId, reason) =>
+  api.post(`/finance/expenses/${expenseId}/return`, { reason });
+
+export const resubmitExpense = (expenseId) =>
+  api.post(`/finance/expenses/${expenseId}/resubmit`);
+
+export const payExpense = (expenseId) =>
+  api.post(`/finance/expenses/${expenseId}/pay`);
+
+// =========================================================
 // DELETE EXPENSE
 // =========================================================
 

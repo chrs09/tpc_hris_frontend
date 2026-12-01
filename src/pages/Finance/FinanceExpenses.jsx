@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { urlQuery } from "../../utils/search";
 
+import toast from "react-hot-toast";
 import {
   createFinanceExpense,
+  getExpenseStepPermissions,
   getFinanceExpenses,
+  payExpense,
+  receiveExpense,
+  resubmitExpense,
+  returnExpense,
   updateFinanceExpense,
 } from "../../api/financeExpenses";
+import { confirmDialog, promptDialog } from "../../components/ui/dialog/dialogService";
 
 import ExpenseDrawer from "../../components/financeExpenses/ExpenseDrawer";
 import usePagination from "../../hooks/usePagination";
@@ -50,6 +57,34 @@ const dateOnly = (value) => {
 };
 
 const unique = (items) => [...new Set(items.filter(Boolean))];
+
+// Steps: Create -> Receive -> Pay (backend app/services/expense_steps.py).
+const STEPS = [
+  { key: "ALL", label: "All" },
+  { key: "FOR_RECEIVING", label: "For receiving" },
+  { key: "RETURNED", label: "Returned" },
+  { key: "FOR_PAYMENT", label: "For payment" },
+  { key: "PAID", label: "Paid" },
+];
+
+const STEP_STYLE = {
+  FOR_RECEIVING: "bg-primary/15 text-primary border-primary/30",
+  RETURNED: "bg-danger/15 text-danger border-danger/30",
+  FOR_PAYMENT: "bg-warning/15 text-warning border-warning/30",
+  PAID: "bg-success/15 text-success border-success/30",
+  CANCELLED: "bg-surface-active text-fg-subtle border-border",
+};
+
+// What this person may change on an expense at its step.
+const editRights = (row, perms) => {
+  if (!row) return { details: perms.create, payment: perms.superadmin };
+  if (perms.superadmin) return { details: true, payment: true };
+  const receiving = row.step === "FOR_RECEIVING" || row.step === "RETURNED";
+  return {
+    details: receiving && (perms.create || perms.receive),
+    payment: row.step === "FOR_PAYMENT" && perms.pay,
+  };
+};
 
 /*
  * Convert backend snake_case fields into the
@@ -221,6 +256,16 @@ export default function FinanceExpenses() {
 
   const [drawerMode, setDrawerMode] = useState("view");
 
+  // Steps: who can create / receive / pay, and the step tab.
+  const [perms, setPerms] = useState({ create: false, receive: false, pay: false, superadmin: false });
+  const [stepTab, setStepTab] = useState("ALL");
+  const [acting, setActing] = useState(false);
+  useEffect(() => {
+    getExpenseStepPermissions()
+      .then((res) => setPerms(res?.data?.data ?? res?.data ?? {}))
+      .catch(() => {});
+  }, []);
+
   /*
    * ==========================================
    * LOAD EXPENSES
@@ -357,10 +402,104 @@ export default function FinanceExpenses() {
         (supplier === "All Suppliers" || row.supplier === supplier) &&
         (category === "All Categories" || row.category === category) &&
         (status === "All Status" || (row.status || "Pending") === status) &&
-        (month === "All Months" || rowMonth === month)
+        (month === "All Months" || rowMonth === month) &&
+        (stepTab === "ALL" || row.step === stepTab)
       );
     });
-  }, [rows, search, supplier, category, status, month]);
+  }, [rows, search, supplier, category, status, month, stepTab]);
+
+  const stepCount = (key) =>
+    key === "ALL" ? rows.length : rows.filter((r) => r.step === key).length;
+
+  /*
+   * ==========================================
+   * STEP ACTIONS (receive / return / send again / pay)
+   * ==========================================
+   */
+
+  const runStep = async (fn, done) => {
+    try {
+      setActing(true);
+      await fn();
+      toast.success(done);
+      await loadExpenses();
+      setSelected(null);
+      setDrawerMode("view");
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Couldn't update the expense.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const onReceive = async (row) => {
+    if (!(await confirmDialog("Confirm this expense as received? It goes to Finance for payment."))) return;
+    runStep(() => receiveExpense(row.id), "Expense received -- now for payment.");
+  };
+  const onReturn = async (row) => {
+    const reason = await promptDialog("What needs to be fixed? (sent back to the encoder)", "");
+    if (!reason || !reason.trim()) return;
+    runStep(() => returnExpense(row.id, reason.trim()), "Expense returned to the encoder.");
+  };
+  const onResubmit = (row) =>
+    runStep(() => resubmitExpense(row.id), "Sent again for receiving.");
+  const onPay = async (row) => {
+    if (!(await confirmDialog("Mark this expense as paid? Save the payment details first."))) return;
+    runStep(() => payExpense(row.id), "Expense paid.");
+  };
+
+  // Step buttons for the drawer footer.
+  const stepActions = (row) => {
+    if (!row) return null;
+    const btn = "rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50";
+    const out = [];
+    if (row.step === "FOR_RECEIVING" && perms.receive) {
+      out.push(
+        <button key="rcv" type="button" disabled={acting} onClick={() => onReceive(row)}
+          className={`${btn} bg-success text-white hover:opacity-90`}>Receive</button>,
+        <button key="ret" type="button" disabled={acting} onClick={() => onReturn(row)}
+          className={`${btn} border border-danger/50 text-danger hover:bg-danger/10`}>Return</button>,
+      );
+    }
+    if (row.step === "RETURNED" && perms.create) {
+      out.push(
+        <button key="re" type="button" disabled={acting} onClick={() => onResubmit(row)}
+          className={`${btn} bg-primary text-primary-foreground hover:bg-primary-hover`}>Send again</button>,
+      );
+    }
+    if (row.step === "FOR_PAYMENT" && perms.pay) {
+      out.push(
+        <button key="pay" type="button" disabled={acting} onClick={() => onPay(row)}
+          className={`${btn} bg-success text-white hover:opacity-90`}>Mark as paid</button>,
+      );
+    }
+    return out.length ? out : null;
+  };
+
+  // Where the expense stands, at the top of the drawer.
+  const stepInfo = (row) =>
+    row ? (
+      <div className={`rounded-xl border p-3 text-sm ${STEP_STYLE[row.step] || STEP_STYLE.FOR_RECEIVING}`}>
+        <p className="font-semibold">
+          Step: {row.step_label || row.step}
+          <span className="ml-2 font-normal text-fg-muted">Create → Receive → Pay</span>
+        </p>
+        {row.step === "RETURNED" && row.returned_reason && (
+          <p className="mt-1 text-fg">
+            Returned{row.returned_by_name ? ` by ${row.returned_by_name}` : ""}: {row.returned_reason}
+          </p>
+        )}
+        <p className="mt-1 text-xs text-fg-muted">
+          {[
+            row.encodedBy && `Created by ${row.encodedBy}`,
+            row.received_by_name && `Received by ${row.received_by_name}`,
+            row.paid_by_name && `Paid by ${row.paid_by_name}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+    ) : null;
 
   const { page, setPage, totalPages, paginatedItems } = usePagination(
     filtered,
@@ -485,7 +624,7 @@ export default function FinanceExpenses() {
             </p>
           </div>
 
-          {canEditPage && (
+          {canEditPage && perms.create && (
             <button
             type="button"
             onClick={openCreate}
@@ -524,6 +663,24 @@ export default function FinanceExpenses() {
           <SummaryCard label="Paid" value={money(paid)} />
 
           <SummaryCard label="Pending AP" value={money(pending)} />
+        </div>
+
+        {/* Step tabs: Create -> Receive -> Pay */}
+        <div className="mb-3 flex flex-wrap gap-2">
+          {STEPS.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => setStepTab(s.key)}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                stepTab === s.key
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-fg-muted hover:bg-surface-hover"
+              }`}
+            >
+              {s.label} ({stepCount(s.key)})
+            </button>
+          ))}
         </div>
 
         {/* ======================================
@@ -619,7 +776,10 @@ export default function FinanceExpenses() {
                       </p>
                     </div>
 
-                    <StatusBadge status={row.status || "Pending"} />
+                    <div className="flex flex-col items-end gap-1">
+                      <StepBadge row={row} />
+                      <StatusBadge status={row.status || "Pending"} />
+                    </div>
                   </div>
 
                   <p
@@ -671,7 +831,7 @@ export default function FinanceExpenses() {
                         View
                       </button>
 
-                      {canEditPage && (
+                      {canEditPage && (editRights(row, perms).details || editRights(row, perms).payment) && (
                         <button
                         type="button"
                         onClick={() => openEdit(row)}
@@ -708,6 +868,8 @@ export default function FinanceExpenses() {
                   <th className="px-4 py-3 text-right">Unit Price</th>
 
                   <th className="px-4 py-3 text-right">Amount</th>
+
+                  <th className="px-4 py-3">Step</th>
 
                   <th className="px-4 py-3">Status</th>
 
@@ -760,6 +922,10 @@ export default function FinanceExpenses() {
                       </td>
 
                       <td className="px-4 py-3">
+                        <StepBadge row={row} />
+                      </td>
+
+                      <td className="px-4 py-3">
                         <StatusBadge status={row.status || "Pending"} />
                       </td>
 
@@ -777,7 +943,7 @@ export default function FinanceExpenses() {
                             View
                           </button>
 
-                          {canEditPage && (
+                          {canEditPage && (editRights(row, perms).details || editRights(row, perms).payment) && (
                             <button
                             type="button"
                             onClick={() => openEdit(row)}
@@ -793,7 +959,7 @@ export default function FinanceExpenses() {
 
                 {!loading && filtered.length === 0 && (
                   <tr>
-                    <td colSpan={12} className="px-4 py-16 text-center">
+                    <td colSpan={13} className="px-4 py-16 text-center">
                       <p className="text-sm font-medium text-fg-muted">
                         {rows.length === 0
                           ? "No expenses yet"
@@ -830,7 +996,12 @@ export default function FinanceExpenses() {
           setDrawerMode("view");
         }}
         onSave={handleSave}
-        saving={saving}
+        saving={saving || acting}
+        canEditDetails={drawerMode === "create" ? perms.create : editRights(selected, perms).details}
+        canEditPayment={drawerMode === "create" ? perms.superadmin : editRights(selected, perms).payment}
+        showPayment={drawerMode !== "create" || perms.superadmin}
+        stepInfo={stepInfo(selected)}
+        stepActions={canEditPage ? stepActions(selected) : null}
       />
     </div>
   );
@@ -876,6 +1047,20 @@ function Filter({ value, onChange, options }) {
  * STATUS BADGE
  * ============================================
  */
+
+function StepBadge({ row }) {
+  if (!row.step) return null;
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${
+        STEP_STYLE[row.step] || STEP_STYLE.FOR_RECEIVING
+      }`}
+      title={row.step === "RETURNED" && row.returned_reason ? `Returned: ${row.returned_reason}` : undefined}
+    >
+      {row.step_label || row.step}
+    </span>
+  );
+}
 
 function StatusBadge({ status }) {
   const styles = {
