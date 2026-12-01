@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { FileText } from "lucide-react";
 import toast from "react-hot-toast";
 import { getMyPayslip, getMyPayslips } from "../../api/payroll/payrollRuns";
@@ -85,12 +86,19 @@ export default function MyPayslipsList({ wrap = (content) => content }) {
         </div>,
       )}
 
-      <PayslipModal
-        isOpen={Boolean(open)}
-        payrolls={open ? [open.row] : []}
-        activePeriod={open?.period}
-        onClose={() => setOpen(null)}
-      />
+      {/* On <body>, above the sidebar and any dialog it was opened from. */}
+      {open &&
+        createPortal(
+          <div className="relative z-[100]">
+            <PayslipModal
+              isOpen
+              payrolls={[open.row]}
+              activePeriod={open.period}
+              onClose={() => setOpen(null)}
+            />
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { ReceiptText, X } from "lucide-react";
 import { getMyPayslips } from "../../api/payroll/payrollRuns";
 import MyPayslipsList from "./MyPayslipsList";
@@ -29,9 +30,10 @@ export default function MyPayslipsButton({ className = "" }) {
         My Payslips ({count})
       </button>
 
-      {open && (
+      {open &&
+        createPortal(
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
           onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
         >
           <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-border bg-surface text-fg shadow-2xl sm:rounded-2xl">
@@ -52,8 +54,9 @@ export default function MyPayslipsButton({ className = "" }) {
               <MyPayslipsList />
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </>
   );
 }
