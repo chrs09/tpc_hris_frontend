@@ -18,6 +18,7 @@ import { getScheduleTemplates } from "../../api/scheduleTemplates";
 import { mapEmployeeToForm } from "../../utils/mapEmployee";
 import EmployeeForm from "../../components/employees/EmployeeForm";
 import MySalaryTab from "../../components/employees/MySalaryTab";
+import MyPayslipsButton from "../../components/payslips/MyPayslipsButton";
 
 // My Profile: the logged-in person's own 201 record, read-only. Same
 // sections as HRIS -> Employees, without Work History, plus a Salary tab
@@ -200,6 +201,7 @@ export default function MyProfilePage() {
                 )}
               </div>
             </div>
+            <MyPayslipsButton className="self-start sm:self-end" />
           </div>
         </div>
       </section>

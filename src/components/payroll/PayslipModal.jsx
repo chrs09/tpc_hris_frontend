@@ -1071,18 +1071,20 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
     : null;
 
   // ===================================================
-  // TWO PAYSLIPS PER LONG BOND PAPER
+  // THREE PAYSLIPS PER LONG BOND PAPER (monthly / daily staff)
   // ===================================================
 
-  const SLIPS_PER_PAGE = 2;
+  // Per-trip slips (drivers / helpers): 2 per page; monthly / daily
+  // staff: 3 per page. A page holds one kind.
+  const perPage = (payroll) => (payroll?.isTripBasedEmployee === true ? 2 : 3);
 
-  const payslipPages = payrolls.reduce((pages, payroll, index) => {
-    if (index % SLIPS_PER_PAGE === 0) {
-      pages.push([]);
+  const payslipPages = payrolls.reduce((pages, payroll) => {
+    const size = perPage(payroll);
+    const last = pages[pages.length - 1];
+    if (!last || last.size !== size || last.slips.length >= size) {
+      pages.push({ size, slips: [] });
     }
-
-    pages[pages.length - 1].push(payroll);
-
+    pages[pages.length - 1].slips.push(payroll);
     return pages;
   }, []);
 
@@ -1219,7 +1221,7 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
 
 
           /*
-           * TWO PAYSLIPS PER LONG BOND PAPER
+           * THREE PAYSLIPS PER LONG BOND PAPER (monthly / daily staff)
            *
            * Long bond: 8.5 × 13 inches, 0.15in page margin
            * -> usable height = 12.7in.
@@ -1283,11 +1285,11 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
 
           width: 100% !important;
 
-          height: 6.25in !important;
+          height: 4.15in !important;
 
-          min-height: 6.25in !important;
+          min-height: 4.15in !important;
 
-          max-height: 6.25in !important;
+          max-height: 4.15in !important;
 
           margin: 0 !important;
 
@@ -1310,6 +1312,19 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
           font-size: 8px !important;
 
           line-height: 1.1 !important;
+        }
+
+        /* Per-trip slips: TWO per long bond paper (2 x 6.25in + gap). */
+        @media print {
+          .payslip-print-page.slips-2 {
+            grid-template-rows: repeat(2, 6.25in) !important;
+            height: 12.58in !important;
+          }
+          .payslip-print-page.slips-2 .payslip-card {
+            height: 6.25in !important;
+            min-height: 6.25in !important;
+            max-height: 6.25in !important;
+          }
         }
 
         /* Download limit: Ctrl+P prints the notice, not the slips. */
@@ -1441,19 +1456,14 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
           {payslipPages.map((page, pageIndex) => (
             <section
               key={pageIndex}
-              className="
-                  payslip-print-page
-                  flex
-                  flex-col
-                  gap-2
-                "
+              className={`payslip-print-page slips-${page.size} flex flex-col gap-2`}
             >
-              {page.map((payroll, payslipIndex) => (
+              {page.slips.map((payroll, payslipIndex) => (
                 <PayrollSlip
                   key={payroll.employee?.id ?? `${pageIndex}-${payslipIndex}`}
                   payroll={payroll}
                   activePeriod={activePeriod}
-                  index={pageIndex * SLIPS_PER_PAGE + payslipIndex}
+                  index={payrolls.indexOf(payroll)}
                 />
               ))}
             </section>

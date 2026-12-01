@@ -4,6 +4,7 @@ import AdminDashboard from "./AdminDashboard";
 import DriverDashboard from "./DriverDashboard";
 import EmployeeDashboard from "./EmployeeDashboard";
 import PWAInstallButton from "../../components/PWAInstallButton";
+import MyPayslipsButton from "../../components/payslips/MyPayslipsButton";
 
 const ADMIN_DASHBOARD_ROLES = [
   "admin",
@@ -21,7 +22,9 @@ const DashboardHome = () => {
 
   return (
     <div className="p-4">
-      <div className="flex justify-end mb-4">
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        {/* Employee / driver dashboards have their own My Payslips card. */}
+        {ADMIN_DASHBOARD_ROLES.includes(role) && <MyPayslipsButton />}
         <PWAInstallButton />
       </div>
 
