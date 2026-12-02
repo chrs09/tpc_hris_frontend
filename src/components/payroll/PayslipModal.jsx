@@ -34,7 +34,7 @@ const PayslipValue = ({
       border-b
       border-gray-200
       py-px
-      text-[7.5px]
+      text-[8.5px]
       leading-none
       ${bold ? "font-bold" : ""}
       ${italic ? "italic" : ""}
@@ -151,7 +151,7 @@ const SectionHeader = ({ children }) => (
       bg-[#d9e2f3]
       px-1.5
       py-px
-      text-[7.5px]
+      text-[8.5px]
       font-bold
       uppercase
       leading-none
@@ -514,13 +514,13 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
     const department = employee.department || employee.payroll_group || "—";
 
     return (
-      <article className="payslip-card relative overflow-hidden border border-black bg-white text-[9px] leading-tight text-black">
+      <article className="payslip-card relative overflow-hidden border border-black bg-white text-[11px] leading-tight text-black">
         <PayslipWatermark text={watermarkText} />
 
-        <div className="bg-[#00862b] py-1 text-center text-[13px] font-bold tracking-wide text-white">
+        <div className="bg-[#00862b] py-1.5 text-center text-[17px] font-bold tracking-wide text-white">
           TYTAN PRIME CORPORATION
         </div>
-        <div className="bg-[#4472c4] py-0.5 text-center text-[9px] font-bold text-white">
+        <div className="bg-[#4472c4] py-1 text-center text-[11px] font-bold text-white">
           EMPLOYEE PAYSLIP
         </div>
 
@@ -625,7 +625,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
         </div>
 
         {/* SIGNATURES */}
-        <div className="grid grid-cols-2 gap-x-4 px-2 pt-4 text-[8px]">
+        <div className="grid grid-cols-2 gap-x-4 px-2 pt-4 text-[10px]">
           <div className="space-y-2">
             <p>Prepared by: <span className="inline-block w-28 border-b border-black" /></p>
             <p>Date: <span className="inline-block w-36 border-b border-black" /></p>
@@ -636,7 +636,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
           </div>
         </div>
 
-        <p className="px-2 pb-0.5 pt-1 text-[6px] text-gray-500">
+        <p className="px-2 pb-0.5 pt-1 text-[7.5px] text-gray-500">
           Payslip #{index + 1}
           {" • "}
           Payout: {activePeriod.payoutDate}
@@ -659,7 +659,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
         border
         border-black
         bg-white
-        text-[8px]
+        text-[9px]
         leading-tight
         text-black
       "
@@ -669,7 +669,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
           COMPANY HEADER
       ================================================= */}
 
-      <div className="bg-[#548235] py-1 text-center text-[10px] font-bold text-white">
+      <div className="bg-[#548235] py-1 text-center text-[12px] font-bold text-white">
         TYTAN PRIME CORPORATION
       </div>
 
@@ -678,7 +678,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
       ================================================= */}
 
       <div className="px-2 pt-0.5 text-center">
-        <div className="text-[9px] font-bold uppercase">Employee Payslip</div>
+        <div className="text-[10px] font-bold uppercase">Employee Payslip</div>
       </div>
 
       {/* =================================================
@@ -1026,15 +1026,15 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
           ================================================= */}
 
           <div className="mt-1 border-2 border-black px-2 py-0.5">
-            <div className="text-[7.5px] font-bold uppercase">NET PAY</div>
+            <div className="text-[8.5px] font-bold uppercase">NET PAY</div>
 
-            <div className="text-right text-[12px] font-bold tabular-nums">
+            <div className="text-right text-[14px] font-bold tabular-nums">
               {formatCurrency(netPay)}
             </div>
           </div>
 
           {(incentivesPay > 0 || reimbursementsPay > 0) && (
-            <div className="mt-1 grid grid-cols-[1fr_auto] gap-x-2 px-2 text-[7.5px]">
+            <div className="mt-1 grid grid-cols-[1fr_auto] gap-x-2 px-2 text-[8.5px]">
               {incentivesPay > 0 && (
                 <>
                   <span>Incentives (separate)</span>
@@ -1060,7 +1060,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
           SIGNATURE
       ================================================= */}
 
-      <div className="mt-1 px-2 text-[7px]">
+      <div className="mt-1 px-2 text-[8px]">
         <div className="w-40 border-t border-black pt-px">
           Employee Signature
         </div>
@@ -1070,7 +1070,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
           FOOTER
       ================================================= */}
 
-      <p className="px-2 pb-px pt-px text-[6px] text-gray-500">
+      <p className="px-2 pb-px pt-px text-[6.5px] text-gray-500">
         Payslip #{index + 1}
         {" • "}
         Payout: {activePeriod.payoutDate}
@@ -1336,9 +1336,20 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
 
           page-break-after: auto !important;
 
-          font-size: 8px !important;
+          font-size: 9px !important;
 
-          line-height: 1.1 !important;
+          line-height: 1.15 !important;
+        }
+
+        /* Print the colors (green / blue / red headers, yellow cells)
+           instead of the browser's default of dropping backgrounds. */
+        @media print {
+          #payslips-print,
+          #payslips-print * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
         }
 
         /* Per-trip slips: TWO per long bond paper (2 x 6.25in + gap). */
@@ -1348,6 +1359,7 @@ const PayslipModal = ({ isOpen, onClose, payrolls, activePeriod, limitDownloads 
             height: 12.58in !important;
           }
           .payslip-print-page.slips-2 .payslip-card {
+            font-size: 11px !important;
             height: 6.25in !important;
             min-height: 6.25in !important;
             max-height: 6.25in !important;
