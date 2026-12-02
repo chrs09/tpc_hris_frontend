@@ -31,6 +31,14 @@ export const searchChartLocations = async ({ q = "", unassigned = false } = {}) 
 export const addTierLocations = async (tierId, storeIds) =>
   (await api.post(`/admin/customer-chart/tiers/${tierId}/locations`, { store_ids: storeIds })).data;
 
+// Also put locations in this tier, keeping their current tier(s).
+export const alsoAddTierLocations = async (tierId, storeIds) =>
+  (await api.post(`/admin/customer-chart/tiers/${tierId}/locations/also`, { store_ids: storeIds })).data;
+
+// Take locations out of this tier only (other tiers they're in stay).
+export const removeTierLocations = async (tierId, storeIds) =>
+  (await api.post(`/admin/customer-chart/tiers/${tierId}/locations/remove`, { store_ids: storeIds })).data;
+
 export const unassignLocations = async (storeIds) =>
   (await api.post("/admin/customer-chart/locations/unassign", { store_ids: storeIds })).data;
 

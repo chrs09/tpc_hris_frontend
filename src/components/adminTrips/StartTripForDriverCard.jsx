@@ -298,9 +298,12 @@ export default function StartTripForDriverCard({
   const tierStores = !customerChart
     ? destinationStores
     : customerId === "none"
-      ? destinationStores.filter((s) => !s.customer_tier_id)
+      ? destinationStores.filter((s) => !(s.customer_tier_ids || [s.customer_tier_id]).some(Boolean))
       : tierId
-        ? destinationStores.filter((s) => String(s.customer_tier_id) === String(tierId))
+        ? // Home tier or a tier it's also in (Customer Chart "Also add here").
+          destinationStores.filter((s) =>
+            (s.customer_tier_ids || [s.customer_tier_id]).some((id) => String(id) === String(tierId)),
+          )
         : [];
   const filteredDestinationStores = tierStores.filter((store) =>
     store.name.toLowerCase().includes(destinationSearch.toLowerCase()),
@@ -319,6 +322,8 @@ export default function StartTripForDriverCard({
         destination_store_ids: selectedDestinationIds,
         vehicle_unit_id: vehicleUnitId || null,
         helper_count: selectedHelperIds.length,
+        // The picked tier (a location can be in more than one).
+        customer_tier_id: tierId && tierId !== "none" ? Number(tierId) : null,
       })
         .then((data) => !cancelled && setRatePreview({ ok: true, ...data }))
         .catch(
@@ -331,7 +336,7 @@ export default function StartTripForDriverCard({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [selectedDestinationIds, originStoreId, vehicleUnitId, selectedHelperIds.length]);
+  }, [selectedDestinationIds, originStoreId, vehicleUnitId, selectedHelperIds.length, tierId]);
 
   // e.g. "2 RK GEN. MERCHANDISE (WS)" -- profile is the store's channel
   // code (WS = Wholesaler, DP, KD, KA, PUP; see StoreProfile in

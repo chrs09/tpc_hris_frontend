@@ -24,7 +24,8 @@ import {
   getCustomerChart,
   getTierLocations,
   searchChartLocations,
-  unassignLocations,
+  alsoAddTierLocations,
+  removeTierLocations,
   updateCustomer,
   updateTier,
 } from "../../api/customerChart";
@@ -642,9 +643,10 @@ function TierEditor({ tier, truckTypes, rateSources, canEdit, onChanged }) {
     }
   };
 
+  // Out of THIS tier only; tiers it's also in stay.
   const unassign = async (store) => {
     try {
-      await unassignLocations([store.id]);
+      await removeTierLocations(tier.id, [store.id]);
       toast.success(`${store.name} removed from ${tier.name}.`);
       loadLocations();
       onChanged();
@@ -816,10 +818,16 @@ function TierEditor({ tier, truckTypes, rateSources, canEdit, onChanged }) {
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
+                  {(l.tier_labels || []).length > 1 && (
+                    <p className="text-xs text-primary">
+                      {l.also_here ? "Also in this tier · " : ""}In: {l.tier_labels.join(", ")}
+                    </p>
+                  )}
                 </div>
                 {canEdit && (
                   <button
                     type="button"
+                    title={`Remove from ${tier.name} only`}
                     onClick={() => unassign(l)}
                     className="shrink-0 rounded-lg px-2 py-1 text-xs text-fg-muted hover:bg-surface-hover hover:text-danger"
                   >
@@ -858,22 +866,33 @@ function AddLocations({ tier, onAdded }) {
     return () => clearTimeout(timer);
   }, [q, onlyUnassigned]);
 
-  const add = async (store) => {
-    if (store.customer_tier_id && store.customer_tier_id !== tier.id) {
+  // also = keep its current tier(s) and add this one; otherwise move here.
+  const add = async (store, also = false) => {
+    if (!also && store.customer_tier_id && store.customer_tier_id !== tier.id) {
       const ok = await confirmDialog(
-        `${store.name} is under ${store.tier_label}. Move it to ${tier.name}? Past trips keep their customer.`,
+        `${store.name} is under ${(store.tier_labels || [store.tier_label]).join(", ")}. Move it to ${tier.name}? Past trips keep their customer. (To keep it there too, use Also add here.)`,
         { confirmText: "Move", danger: false },
       );
       if (!ok) return;
     }
     try {
       setBusy(true);
-      const res = await addTierLocations(tier.id, [store.id]);
+      const res = also
+        ? await alsoAddTierLocations(tier.id, [store.id])
+        : await addTierLocations(tier.id, [store.id]);
       toast.success(res.message);
       setResults((prev) =>
         prev.map((r) =>
           r.id === store.id
-            ? { ...r, customer_tier_id: tier.id, tier_label: `this tier (${tier.name})` }
+            ? {
+                ...r,
+                customer_tier_ids: also
+                  ? [...(r.customer_tier_ids || []), tier.id]
+                  : [tier.id],
+                tier_labels: also
+                  ? [...(r.tier_labels || []), `this tier (${tier.name})`]
+                  : [`this tier (${tier.name})`],
+              }
             : r,
         ),
       );
@@ -914,24 +933,44 @@ function AddLocations({ tier, onAdded }) {
       {results.length > 0 && (
         <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border">
           {results.map((r) => {
-            const here = r.customer_tier_id === tier.id;
+            const tierIds = r.customer_tier_ids || (r.customer_tier_id ? [r.customer_tier_id] : []);
+            const here = tierIds.includes(tier.id);
+            const elsewhere = tierIds.length > 0;
+            const btn =
+              "shrink-0 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-primary hover:border-primary disabled:cursor-default disabled:text-fg-subtle disabled:hover:border-border";
             return (
-              <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                <div className="min-w-0">
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-fg">{r.name}</p>
                   <p className="text-xs text-fg-subtle">
-                    {r.tier_label ? `Now: ${r.tier_label}` : "Not on the chart"}
+                    {elsewhere ? `Now: ${(r.tier_labels || [r.tier_label]).join(", ")}` : "Not on the chart"}
                     {r.area ? ` · ${r.area}` : ""}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={here || busy}
-                  onClick={() => add(r)}
-                  className="shrink-0 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-primary hover:border-primary disabled:cursor-default disabled:text-fg-subtle disabled:hover:border-border"
-                >
-                  {here ? "Added" : r.customer_tier_id ? "Move here" : "Add"}
-                </button>
+                {here ? (
+                  <button type="button" disabled className={btn}>
+                    Added
+                  </button>
+                ) : elsewhere ? (
+                  <div className="flex shrink-0 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => add(r, true)}
+                      title="Keep it where it is and add it to this tier too"
+                      className={`${btn} border-primary bg-primary/10`}
+                    >
+                      Also add here
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => add(r)} className={btn}>
+                      Move here
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" disabled={busy} onClick={() => add(r)} className={btn}>
+                    Add
+                  </button>
+                )}
               </li>
             );
           })}
