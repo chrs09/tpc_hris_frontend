@@ -55,12 +55,36 @@ const normalizeDate = (value) => {
   let text = value.trim();
   text = text.replace(/^\s*[:#.-]+\s*/, "").trim();
 
-  const monthDayYear = text.match(
-    /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/,
-  );
+  // Keep only the date part ("11/13/2026 10:42 AM" -> "11/13/2026").
+  text = text.replace(/\s+\d{1,2}:\d{2}.*$/, "").trim();
+
+  // Philippine receipts write month first: 11/13/2026, 11-13-26, 11.13.2026.
+  const monthDayYear = text.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/);
 
   if (monthDayYear) {
-    return `${monthDayYear[3]}-${monthDayYear[1].padStart(2, "0")}-${monthDayYear[2].padStart(2, "0")}`;
+    let [, month, day, year] = monthDayYear;
+    if (Number(month) > 12 && Number(day) <= 12) [month, day] = [day, month];
+    if (year.length === 2) year = `20${year}`;
+    if (Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1 && Number(day) <= 31) {
+      return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+    }
+  }
+
+  // 13-Nov-2026 / Nov-13-2026 / 13 Nov 2026
+  const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const named =
+    text.match(/^(\d{1,2})[\s/.-]*([A-Za-z]{3})[A-Za-z]*[\s/.,-]*(\d{2}|\d{4})$/) ||
+    text.match(/^([A-Za-z]{3})[A-Za-z]*[\s/.-]*(\d{1,2})(?:st|nd|rd|th)?[\s/.,-]*(\d{2}|\d{4})$/);
+  if (named) {
+    const dayFirst = /^\d/.test(named[1]);
+    const monthName = (dayFirst ? named[2] : named[1]).toLowerCase();
+    const day = dayFirst ? named[1] : named[2];
+    let year = named[3];
+    const month = MONTHS.indexOf(monthName) + 1;
+    if (month > 0) {
+      if (year.length === 2) year = `20${year}`;
+      return `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`;
+    }
   }
 
   const yearMonthDay = text.match(
@@ -119,10 +143,12 @@ const extractAllAfterLabel = (lines, patterns, limit = 3) => {
 };
 
 const INVOICE_NUMBER_PATTERNS = [
-  /(?:invoice|inv|sales\s*invoice|sales\s*inv)\s*(?:no|number|num)?\s*[:#.-]?\s*([A-Z0-9/-]+(?:\s*[A-Z0-9/-]+)*)/i,
-  /(?:official\s*receipt|or|receipt)\s*(?:no|number|num)?\s*[:#.-]?\s*([A-Z0-9/-]+(?:\s*[A-Z0-9/-]+)*)/i,
-  /(?:si)\s*(?:no|number|#)?\s*[:#.-]?\s*([A-Z0-9/-]+(?:\s*[A-Z0-9/-]+)*)/i,
-  /(?:no|n[o0]\.|#)\s*[:.]?\s*(\d{4,10})\b/i,
+  // Whole words only ("OR" inside "STORE" isn't a receipt no.), and the
+  // value must have a digit.
+  /\b(?:sales\s*invoice|invoice|inv)\b\.?\s*(?:no\.?|number|num|#)?\s*[:#.-]?\s*([A-Z0-9/-]*\d[A-Z0-9/-]*)/i,
+  /\b(?:official\s*receipt|o\.?r\.?|receipt|acknowledg(?:e)?ment\s*receipt|charge\s*invoice|delivery\s*receipt|d\.?r\.?)\b\.?\s*(?:no\.?|number|num|#)?\s*[:#.-]?\s*([A-Z0-9/-]*\d[A-Z0-9/-]*)/i,
+  /\b(?:s\.?i\.?|ref(?:erence)?|txn|trans(?:action)?)\b\.?\s*(?:no\.?|number|num|#)?\s*[:#.-]?\s*([A-Z0-9/-]*\d[A-Z0-9/-]*)/i,
+  /(?:\bno\.?|#)\s*[:.]?\s*(\d{4,10})\b/i,
 ];
 
 const extractInvoiceNumberCandidates = (lines) => {
@@ -152,7 +178,8 @@ const extractInvoiceDateCandidates = (lines) => {
   ]).forEach(add);
   for (const line of lines) {
     const match =
-      line.match(/\b(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}[-/]\d{1,2}[-/]\d{1,2})\b/) ||
+      line.match(/\b(\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})|\d{4}[-/]\d{1,2}[-/]\d{1,2})\b/) ||
+      line.match(/\b(\d{1,2}[\s-](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s,-]+\d{2,4})\b/i) ||
       line.match(
         /\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}\b/i,
       );
@@ -161,17 +188,7 @@ const extractInvoiceDateCandidates = (lines) => {
   return out.slice(0, 3);
 };
 
-const extractInvoiceNumber = (lines) => {
-  const patterns = [
-    /(?:invoice|inv|sales\s*invoice|sales\s*inv)\s*(?:no|number|num)?\s*[:#.-]?\s*([A-Z0-9/-]+(?:\s*[A-Z0-9/-]+)*)/i,
-    /(?:official\s*receipt|or|receipt)\s*(?:no|number|num)?\s*[:#.-]?\s*([A-Z0-9/-]+(?:\s*[A-Z0-9/-]+)*)/i,
-    /(?:si)\s*(?:no|number|#)?\s*[:#.-]?\s*([A-Z0-9/-]+(?:\s*[A-Z0-9/-]+)*)/i,
-  ];
-
-  return extractAfterLabel(lines, patterns)
-    .replace(/[\s]+/g, " ")
-    .trim();
-};
+const extractInvoiceNumber = (lines) => extractInvoiceNumberCandidates(lines)[0] || "";
 
 const extractPONumber = (lines) => {
   const patterns = [
@@ -195,7 +212,9 @@ const extractInvoiceDate = (lines) => {
   }
 
   for (const line of lines) {
-    const match = line.match(/\b(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}[-/]\d{1,2}[-/]\d{1,2})\b/);
+    const match =
+      line.match(/\b(\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})|\d{4}[-/]\d{1,2}[-/]\d{1,2})\b/) ||
+      line.match(/\b(\d{1,2}[\s-](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s,-]+\d{2,4})\b/i);
 
     if (match) {
       const normalized = normalizeDate(match[1]);
@@ -247,6 +266,14 @@ const extractSupplierCandidates = (lines) => {
     if (/\b(invoice|receipt|tin|tel|vat|date|cashier|p\.\s?o\.|po|no\.)(\b|\s|$)|#/i.test(line)) continue;
     // Item and total lines carry amounts (50.00); a name doesn't.
     if (/\d+\.\d{2}\b/.test(line) || /^\s*(sub)?total\b/i.test(line)) continue;
+    // Addresses, tax / permit lines and "Prop." lines aren't the store name.
+    if (
+      /\b(st\.?|street|ave\.?|avenue|road|rd\.|brgy\.?|barangay|blk|lot|purok|sitio|city|cebu|mandaue|lapu|province|zip|non-?vat|vat\s*reg|prop\.?|proprietor|operated\s*by|owned\s*by|www\.|@)\b/i.test(
+        line,
+      ) &&
+      !/\b(inc|corp|trading|enterprises?|hardware|store|mart|supply|supplies|shop|center|services?)\b/i.test(line)
+    )
+      continue;
 
     const letters = (line.match(/[A-Za-z]/g) || []).length;
     const numbers = (line.match(/[\d]/g) || []).length;
@@ -269,20 +296,32 @@ const extractSupplier = (lines) => {
   return extractSupplierCandidates(lines)[0] || "";
 };
 
+// The last money amount on a line ("TOTAL AMOUNT DUE P 1,234.50" -> 1234.50).
+const lastAmount = (line) => {
+  const all = [...(line || "").matchAll(/(?:₱|php|p)?\s*(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{2}|\d+)\b/gi)];
+  return all.length ? normalizeCurrencyNumber(all[all.length - 1][1]) : "";
+};
+
 const extractTotal = (lines) => {
-  const patterns = [
-    /(?:grand\s*)?total\s*[:#.-]?\s*(?:₱|php|p)?\s*([\d,]+(?:\.\d{1,2})?)/i,
-    /amount\s*(?:due|payable)\s*[:#.-]?\s*(?:₱|php|p)?\s*([\d,]+(?:\.\d{1,2})?)/i,
-    /net\s*total\s*[:#.-]?\s*(?:₱|php|p)?\s*([\d,]+(?:\.\d{1,2})?)/i,
-    /(?:total)\s*[:#.-]?\s*(?:₱|php|p)?\s*([\d,]+(?:\.\d{1,2})?)/i,
+  // Most specific first. SUBTOTAL, TOTAL QTY / ITEMS and VATABLE are not
+  // the amount paid.
+  const ranked = [
+    /\b(?:total\s*)?amount\s*(?:due|payable)\b|\btotal\s*due\b|\bnet\s*amount\b/i,
+    /\bgrand\s*total\b|\bnet\s*total\b|\btotal\s*amount\b/i,
+    /\btotal\s*sales\b/i,
+    /\btotal\b/i,
   ];
-
-  const value = extractAfterLabel(lines, patterns);
-  if (!value) {
-    return "";
+  const skip = /\b(sub\s*-?\s*total|total\s*(?:qty|quantity|items?|no\.?\s*of)|vatable|vat\s*exempt|zero\s*rated)\b/i;
+  for (const pattern of ranked) {
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!pattern.test(line) || skip.test(line)) continue;
+      const rest = line.replace(/^.*?total[^\d]*/i, "");
+      const value = lastAmount(rest) || lastAmount(lines[i + 1] || "");
+      if (value && Number(value) > 0) return value;
+    }
   }
-
-  return normalizeCurrencyNumber(value);
+  return "";
 };
 
 const parseItemLine = (line) => {
@@ -293,11 +332,36 @@ const parseItemLine = (line) => {
   const smallText = line.trim();
 
   if (
-    /^(total|grand total|amount due|subtotal|vat|tax|cash|change|payment|balance|tender|qty|description|unit price|amount|thank you)/i.test(
+    /^(total|grand total|amount due|subtotal|sub total|vat|vatable|tax|cash|change|payment|balance|tender|qty|description|unit price|amount|thank you|less|discount|sc\/pwd|card|gcash)/i.test(
       smallText,
-    )
+    ) ||
+    /\b(tin|invoice|receipt|date|cashier|ser\.?\s*no|min|permit|tel)\b/i.test(smallText)
   ) {
     return null;
+  }
+
+  // qty first, one amount: "2 Bolt 1/2 x 3 100.00" / "2pcs Bolt @ 50.00 100.00"
+  const qtyFirst = smallText.match(
+    /^(\d+(?:\.\d+)?)\s*(?:x|pcs?|pc|ea|units?)?\.?\s+(.+?)\s+(?:@\s*([\d,]+\.\d{2})\s+)?([\d,]+\.\d{2})$/i,
+  );
+  if (qtyFirst && Number(qtyFirst[1]) > 0 && Number(qtyFirst[1]) < 10000 && /[A-Za-z]{2}/.test(qtyFirst[2])) {
+    const qty = Number(qtyFirst[1]);
+    const amount = Number(normalizeCurrencyNumber(qtyFirst[4]));
+    const unitPrice = qtyFirst[3] ? Number(normalizeCurrencyNumber(qtyFirst[3])) : Math.round((amount / qty) * 100) / 100;
+    return { id: null, particulars: qtyFirst[2].replace(/\s*@\s*$/, "").trim(), qty, unit: "Piece", unitPrice, amount };
+  }
+
+  // name, then "2 x 50.00 100.00" / "2 @ 50.00 100.00"
+  const qtyAt = smallText.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*[x@]\s*([\d,]+\.\d{2})\s+([\d,]+\.\d{2})$/i);
+  if (qtyAt && /[A-Za-z]{2}/.test(qtyAt[1])) {
+    return {
+      id: null,
+      particulars: qtyAt[1].trim(),
+      qty: Number(qtyAt[2]),
+      unit: "Piece",
+      unitPrice: Number(normalizeCurrencyNumber(qtyAt[3])),
+      amount: Number(normalizeCurrencyNumber(qtyAt[4])),
+    };
   }
 
   const variants = [

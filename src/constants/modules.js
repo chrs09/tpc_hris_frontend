@@ -127,6 +127,8 @@ export const MODULE_GROUPS = [
         key: "trip_assignment",
         label: "Trip Dispatch",
         path: "/dashboard/admin/trip-assignment",
+        // Drivers dispatch their own trip before this time each day.
+        children: [{ key: "self_dispatch_time", label: "Driver self-dispatch time (change the cut-off)" }],
       },
       {
         key: "route_rides",

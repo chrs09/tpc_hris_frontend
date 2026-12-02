@@ -5,6 +5,7 @@ import { extractFinanceExpenseReceipt } from "../../api/financeExpenses";
 import { parseReceiptText } from "../../utils/expenseReceiptParser";
 
 import SearchSelect from "../SearchSelect";
+import ReceiptCameraModal from "./ReceiptCameraModal";
 import { getSuppliers } from "../../api/adminTripManagement/tripMaintenance";
 
 const emptyExpense = {
@@ -596,8 +597,11 @@ export default function ExpenseDrawer({
    * applied back into the expense form so the user can
    * review and edit them before saving.
    */
+  // Receipt photo taken live (ReceiptCameraModal), like attendance.
+  const [cameraOpen, setCameraOpen] = useState(false);
+
   const handleImageChange = async (event) => {
-    const file = event.target.files?.[0];
+    const file = event?.target ? event.target.files?.[0] : event;
 
     if (!file) {
       return;
@@ -778,20 +782,26 @@ export default function ExpenseDrawer({
               <div className="flex flex-col gap-1.5">
                 {!detailsRO && (
                   <span className="text-xs text-fg-subtle">
-                    Upload first: the fields below are filled from the receipt, with other possible
-                    values under each field.
+                    Take the receipt photo first: the fields below are filled from the receipt, with
+                    other possible values under each field.
                   </span>
                 )}
 
                 {!detailsRO && (
-                  <input
-                    type="file"
-                    accept="image/*"
+                  <button
+                    type="button"
                     disabled={saving || ocrLoading}
-                    onChange={handleImageChange}
-                    className="block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg-muted file:mr-3 file:rounded-md file:border-0 file:bg-surface-active file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-fg-muted hover:file:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
-                  />
+                    onClick={() => setCameraOpen(true)}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-primary bg-primary/10 px-3 py-2.5 text-sm font-semibold text-primary hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {form.receiptImage ? "Retake receipt photo" : "Take receipt photo"}
+                  </button>
                 )}
+                <ReceiptCameraModal
+                  open={cameraOpen}
+                  onClose={() => setCameraOpen(false)}
+                  onCapture={(file) => handleImageChange(file)}
+                />
 
                 {ocrLoading && (
                   <div className="mt-2 rounded-lg border border-border bg-surface-hover px-3 py-2 text-sm text-fg-muted">

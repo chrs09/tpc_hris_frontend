@@ -2,6 +2,7 @@ import React from "react";
 import StartTripForDriverCard from "../../components/adminTrips/StartTripForDriverCard";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import TruckAvailabilityBoard from "../../components/tripMaintenance/TruckAvailabilityBoard";
+import SelfDispatchTimeCard from "../../components/adminTrips/SelfDispatchTimeCard";
 
 // Formerly "Start Trip (Bypass)" -- renamed since "bypass" now refers to
 // the separate Trip Bypass feature (acting as a driver on a stuck trip,
@@ -22,6 +23,9 @@ const TripAssignment = () => {
           it's started.
         </p>
       </div>
+
+      {/* Drivers dispatch their own trip before this time each day. */}
+      <SelfDispatchTimeCard />
 
       {/* Which trucks can be assigned now (Fleet Management statuses). */}
       <TruckAvailabilityBoard />
