@@ -367,6 +367,19 @@ export function getNavGroups(role) {
       ],
     },
     {
+      // Driver's own fuel requests (same flow as the phone app's Fuel
+      // tab); also yard heads ("Fuel for yard units" on the Org Chart).
+      label: "Fuel",
+      children: [
+        {
+          label: "Fuel Request",
+          path: "/dashboard/driver/fuel",
+          roles: ["driver"],
+          approverKind: "yard_fuel",
+        },
+      ],
+    },
+    {
       label: "Cash Advance",
       children: [
         {

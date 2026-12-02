@@ -27,6 +27,7 @@ import SuppliersPage from "../Admin/SuppliersPage";
 import TripPlanning from "../Coordinator/TripPlanning";
 import DriverTrips from "../Driver/DriverTrips";
 import DriverCashAdvance from "../Driver/DriverCashAdvance";
+import DriverFuel from "../Driver/DriverFuel";
 import EmployeeListPage from "../Employee/EmployeeListPage";
 import HrDashboardPage from "../Employee/HrDashboardPage";
 import ApplicantsPage from "../Applicant/ApplicantsPage";
@@ -217,6 +218,8 @@ const Dashboard = () => {
           <Route path="finance/ca-corrections" element={<CashAdvanceCorrections />} />
           {/* DRIVER */}
           <Route path="driver/trips" element={<DriverTrips />} />
+          {/* Fuel requests, same flow as the phone app's Fuel tab. */}
+          <Route path="driver/fuel" element={<DriverFuel />} />
           {/* Not driver-only despite the component's filename -- any
               employee (everyone except superadmin, per the backend's
               file_cash_advance_request check) can file a cash advance

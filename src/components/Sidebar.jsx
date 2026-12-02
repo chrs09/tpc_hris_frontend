@@ -19,6 +19,7 @@ import {
   ShoppingCart,
   Search,
   UserCircle,
+  Fuel as FuelIcon,
 } from "lucide-react";
 import GlobalSearch from "./GlobalSearch";
 import { logout } from "../utils/auth";
@@ -54,6 +55,7 @@ const GROUP_ICONS = {
   Suppliers: Building2,
   "Fleet Management": Truck,
   "Cash Advance": Wallet,
+  Fuel: FuelIcon,
   Finance: Landmark,
   POS: ShoppingCart,
   Tickets: LifeBuoy,

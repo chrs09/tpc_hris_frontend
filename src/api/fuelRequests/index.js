@@ -68,3 +68,41 @@ export const rejectFuelRequest = async (id, reason) => {
   const res = await api.post(`/fuel-requests/${id}/reject`, { reason });
   return res.data;
 };
+
+// =========================================================
+// DRIVER SIDE (web Fuel page; the phone app uses the same endpoints)
+// =========================================================
+
+export const getMyFuelRequests = async () => (await api.get("/fuel-requests/mine")).data;
+
+// mode: assigned / trip (locked unit) or pick (choose from `choices`);
+// yard: { allowed, choices } for a yard head.
+export const getFuelUnitOptions = async () => (await api.get("/fuel-requests/unit-options")).data;
+
+export const createMyFuelRequest = async ({ vehicleUnitId, forYard, city, odometerReading, note, odoPhoto }) => {
+  const form = new FormData();
+  if (vehicleUnitId != null) form.append("vehicle_unit_id", String(vehicleUnitId));
+  if (forYard) form.append("for_yard", "true");
+  form.append("city", city);
+  form.append("odometer_reading", odometerReading);
+  if (note && note.trim()) form.append("note", note.trim());
+  form.append("odo_photo", odoPhoto);
+  return (await api.post("/fuel-requests", form, { headers: { "Content-Type": "multipart/form-data" } })).data;
+};
+
+export const submitMyFuelReceipt = async (id, { photo, actualLiters, actualPrice }) => {
+  const form = new FormData();
+  form.append("receipt_photo", photo);
+  form.append("actual_liters", actualLiters);
+  form.append("actual_price", actualPrice);
+  return (
+    await api.post(`/fuel-requests/${id}/receipt`, form, { headers: { "Content-Type": "multipart/form-data" } })
+  ).data;
+};
+
+export const cancelMyFuelRequest = async (id) => (await api.post(`/fuel-requests/${id}/cancel`)).data;
+
+// Drop an issued code that won't be used -- then a new one can be requested.
+export const cancelMyFuelCode = async (id, reason) =>
+  (await api.post(`/fuel-requests/${id}/cancel-code`, { reason })).data;
+
