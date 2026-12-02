@@ -89,13 +89,16 @@ const isSuperAdmin = () => {
   }
 };
 
-// Superadmin: edit the shipment number(s) in place. Only the numbers
-// change -- the trip itself (stops, photos, pay, approval) stays as it is.
+// Superadmin: edit the shipment number(s) in place, or add one that was
+// forgotten at dispatch. Only the numbers change -- the trip itself
+// (stops, photos, pay, approval) stays as it is.
+const MAX_SHIPMENTS = 10;
 function ShipmentEditor({ tripId, numbers, onSaved, onCancel }) {
   const [values, setValues] = useState(numbers);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  const changed = values.some((v, i) => v.trim() !== numbers[i]);
+  const changed =
+    values.length !== numbers.length || values.some((v, i) => v.trim() !== numbers[i]);
   const bad = values.find((v) => !/^\d{8}$/.test(v.trim()));
 
   const save = async () => {
@@ -106,7 +109,7 @@ function ShipmentEditor({ tripId, numbers, onSaved, onCancel }) {
     try {
       setSaving(true);
       await editShipmentNumbers(tripId, values.map((v) => v.trim()), reason.trim());
-      toast.success("Shipment number updated.");
+      toast.success(values.length > numbers.length ? "Shipment number added." : "Shipment number updated.");
       await onSaved();
     } catch (err) {
       toast.error(err.response?.data?.detail || "Couldn't update the shipment number.");
@@ -118,16 +121,41 @@ function ShipmentEditor({ tripId, numbers, onSaved, onCancel }) {
   return (
     <div className="space-y-1.5">
       {values.map((v, i) => (
-        <input
-          key={i}
-          value={v}
-          inputMode="numeric"
-          maxLength={8}
-          onChange={(e) => setValues((prev) => prev.map((x, j) => (j === i ? e.target.value.replace(/\D/g, "") : x)))}
-          aria-label={`Shipment number ${i + 1}`}
-          className="w-full rounded-md border border-border bg-background px-2 py-1 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30"
-        />
+        <div key={i} className="flex items-center gap-1">
+          <input
+            value={v}
+            inputMode="numeric"
+            maxLength={8}
+            autoFocus={i >= numbers.length && i === values.length - 1}
+            placeholder={i >= numbers.length ? "New shipment no." : undefined}
+            onChange={(e) => setValues((prev) => prev.map((x, j) => (j === i ? e.target.value.replace(/\D/g, "") : x)))}
+            aria-label={`Shipment number ${i + 1}`}
+            className={`w-full rounded-md border bg-background px-2 py-1 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30 ${
+              i >= numbers.length ? "border-primary/60" : "border-border"
+            }`}
+          />
+          {/* Only a new row can be removed (existing numbers stay). */}
+          {i >= numbers.length && (
+            <button
+              type="button"
+              onClick={() => setValues((prev) => prev.filter((_, j) => j !== i))}
+              aria-label="Remove this new shipment number"
+              className="rounded-md px-1.5 text-fg-subtle hover:bg-surface-hover hover:text-danger"
+            >
+              &times;
+            </button>
+          )}
+        </div>
       ))}
+      {values.length < MAX_SHIPMENTS && (
+        <button
+          type="button"
+          onClick={() => setValues((prev) => [...prev, ""])}
+          className="text-xs font-semibold text-primary hover:underline"
+        >
+          + Add shipment
+        </button>
+      )}
       <input
         value={reason}
         onChange={(e) => setReason(e.target.value)}
@@ -164,7 +192,7 @@ function ShipmentNumbers({ ticketNo, edits = [] }) {
   const previous = {};
   const lastEdit = {};
   edits.forEach((e) => {
-    previous[e.new] = e.old;
+    if (e.old) previous[e.new] = e.old;
     lastEdit[e.new] = e;
   });
   const original = (n) => {
@@ -189,6 +217,13 @@ function ShipmentNumbers({ ticketNo, edits = [] }) {
             <span className="text-fg-subtle line-through">{first}</span>
             <span className="mx-1 text-fg-subtle">→</span>
             <span className="text-primary">{n}</span>
+          </span>
+        ) : edit?.added ? (
+          <span
+            className="text-primary"
+            title={`Added by ${edit.by || "superadmin"} · ${edit.at || ""}${edit.reason ? ` · ${edit.reason}` : ""}`}
+          >
+            {n} <span className="text-[10px] font-semibold uppercase">added</span>
           </span>
         ) : (
           n
