@@ -12,6 +12,38 @@ import Pagination from "../ui/pagination/Pagination";
 import usePagination from "../../hooks/usePagination";
 import { downloadBlockedReason } from "../../utils/downloadLimit";
 import { exportTripDocumentsExcel } from "../../utils/trips/tripDocumentsExcel";
+import { Link } from "react-router-dom";
+import { tripStage } from "../../utils/trips/tripStage";
+
+const STAGE_TONE = {
+  info: "bg-primary/10 text-primary",
+  warning: "bg-warning/15 text-warning",
+  danger: "bg-danger/15 text-danger",
+  success: "bg-success/15 text-success",
+  muted: "bg-surface-active text-fg-subtle",
+};
+
+// "Now at": the page this trip is waiting in (link to open it there).
+function NowAt({ trip }) {
+  const s = tripStage(trip);
+  const pill = (
+    <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${STAGE_TONE[s.tone]}`}>
+      {s.label}
+    </span>
+  );
+  return (
+    <div>
+      {s.path ? (
+        <Link to={s.path} className="hover:opacity-80" title={`Open ${s.label}`}>
+          {pill}
+        </Link>
+      ) : (
+        pill
+      )}
+      {s.hint && <p className="mt-0.5 text-xs text-fg-subtle">{s.hint}</p>}
+    </div>
+  );
+}
 
 // Trip Document -> All Trips: every trip in the period with its document
 // status (worked out on the backend: get_trip_documents in
@@ -368,6 +400,7 @@ export default function TripDocumentsView() {
                 <th className="px-4 py-3">Helpers</th>
                 <th className="px-4 py-3">Driver / helpers</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Now at</th>
                 <th className="px-4 py-3">Outlets</th>
                 <th className="px-4 py-3">Responsible</th>
                 <th className="px-4 py-3">Since</th>
@@ -433,6 +466,9 @@ export default function TripDocumentsView() {
                         {t.status_label}
                       </StatusPill>
                       {t.note && <p className="mt-1 max-w-xs text-xs text-fg-subtle">{t.note}</p>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <NowAt trip={t} />
                     </td>
                     <td className="px-4 py-3">
                       {(t.outlets || []).length ? (

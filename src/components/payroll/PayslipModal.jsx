@@ -468,12 +468,15 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
     // the incentives (what the employee takes home).
     const trips = payroll.tripBreakdown || [];
     const slot = (t) => Math.min(Number(t.tripSequence) || 1, 4);
+    // Each trip's pay without its allowance and its "other" part (both
+    // shown on their own lines below).
+    const tripBase = (t) =>
+      Number(t.baseRate ?? t.rate ?? 0) -
+      Number(t.rateParts?.allowance || 0) -
+      Number(t.rateParts?.other || 0);
     const tripLines = [1, 2, 3, 4].map((n) => {
       const list = trips.filter((t) => slot(t) === n);
-      const amount = list.reduce(
-        (s, t) => s + Number(t.baseRate ?? t.rate ?? 0) - Number(t.rateParts?.allowance || 0),
-        0,
-      );
+      const amount = list.reduce((s, t) => s + tripBase(t), 0);
       return {
         label: `${["1st", "2nd", "3rd", "4th"][n - 1]}${n === 4 ? "+" : ""} Trip Pay`,
         count: list.length,
@@ -481,6 +484,20 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
       };
     });
     const tripAllowance = trips.reduce((s, t) => s + Number(t.rateParts?.allowance || 0), 0);
+    // The rate's "other" part (e.g. Wholesaler with 1 helper), one line per
+    // trip category: "WS - Wholesaler (1 helper)".
+    const otherTripLines = Object.values(
+      trips.reduce((acc, t) => {
+        const amount = Number(t.rateParts?.other || 0);
+        if (!amount) return acc;
+        const oneHelper = /1-helper/i.test(t.rate_source || "");
+        const label = `${t.trip_rate_profile || "Trip"}${oneHelper ? " (1 helper)" : ""}`;
+        acc[label] = acc[label] || { label, count: 0, amount: 0 };
+        acc[label].count += 1;
+        acc[label].amount += amount;
+        return acc;
+      }, {}),
+    );
     const holidayTripPay = trips
       .filter((t) => Number(t.premium) > 0 && /holiday/i.test(t.premiumLabel || ""))
       .reduce((s, t) => s + Number(t.premium), 0);
@@ -492,7 +509,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
     const totalNet = netPay + incentivesPay + reimbursementsPay;
     const caBefore =
       payroll.cashAdvanceBalanceBefore != null ? Number(payroll.cashAdvanceBalanceBefore) : null;
-    const otherDed = sssLoan + pagibigLoan + personalDeduction;
+    const otherDed = personalDeduction;
     const peso = (v) => (Number(v) ? formatCurrency(v) : "-");
     const department = employee.department || employee.payroll_group || "—";
 
@@ -533,6 +550,14 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
                 value={peso(l.amount)}
               />
             ))}
+            {otherTripLines.map((l) => (
+              <SheetRow
+                key={l.label}
+                label={l.label}
+                sub={`(${l.count} trip${l.count === 1 ? "" : "s"})`}
+                value={peso(l.amount)}
+              />
+            ))}
             {otherEarnings > 0 && (
               <SheetRow label={payroll.othersNote || "Others"} value={peso(otherEarnings)} />
             )}
@@ -567,6 +592,8 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
             <SheetRow label="PhilHealth" value={peso(philhealth)} />
             <SheetRow label="Pag-IBIG" value={peso(pagibig)} />
             <SheetRow label="Withholding Tax" value={peso(withholdingTax)} />
+            <SheetRow label="SSS Loan" value={peso(sssLoan)} />
+            <SheetRow label="Pag-IBIG Loan" value={peso(pagibigLoan)} />
             <SheetRow label="Cash Advance" value={peso(cashAdvance)} />
             {(tripCharge > 0 || tripChargeBalanceAfter != null) && (
               <SheetRow label="Trip Charges" value={peso(tripCharge)} />

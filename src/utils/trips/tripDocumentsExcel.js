@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
+import { tripStageText } from "./tripStage";
 
 // Trip Document -> All Trips -> .xlsx: every trip matching the page's
 // filters (all pages, not just the one on screen).
@@ -26,6 +27,7 @@ const COLUMNS = [
   ["Helpers", 30, (t) => (t.helpers || []).map((h) => h.name).join(", ")],
   ["Outlets", 40, (t) => (t.outlets || []).join(", ")],
   ["Status", 14, (t) => `${t.status_no <= 8 ? `${t.status_no}. ` : ""}${t.status_label}`],
+  ["Now at", 30, (t) => tripStageText(t)],
   ["Responsible", 22, (t) => t.responsible || ""],
   ["Since", 22, (t) => t.since || ""],
   ["Hours waiting", 10, (t) => (t.hours_waiting != null ? t.hours_waiting : "")],
