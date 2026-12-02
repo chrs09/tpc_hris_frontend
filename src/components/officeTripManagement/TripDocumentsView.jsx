@@ -155,8 +155,9 @@ export default function TripDocumentsView() {
   const statuses = data?.statuses || [];
   const trips = useMemo(() => data?.trips || [], [data]);
 
-  // Everyone on these trips -- drivers and helpers -- for the filter. A
-  // helper who also drove (relief driver) shows once as "Driver & helper".
+  // Every active driver and helper (from the backend, whatever the dates),
+  // plus anyone on these trips who isn't in that list (e.g. inactive now).
+  // A helper who also drove (relief driver) shows once as "Driver & helper".
   const people = useMemo(() => {
     const seen = new Map();
     const add = (key, name, role) => {
@@ -164,6 +165,7 @@ export default function TripDocumentsView() {
       p.roles.add(role);
       seen.set(key, p);
     };
+    (data?.people || []).forEach((p) => p.role.split(" & ").forEach((r) => add(p.key, p.name, r)));
     trips.forEach((t) => {
       if (t.driver_id) add(driverKey(t), t.driver_name || `Driver #${t.driver_id}`, "Driver");
       (t.helpers || []).forEach((h) => add(`e${h.employee_id}`, h.name, "Helper"));
@@ -171,7 +173,7 @@ export default function TripDocumentsView() {
     return [...seen.values()]
       .map((p) => ({ ...p, role: [...p.roles].sort().join(" & ") }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [trips]);
+  }, [trips, data]);
   const person = people.find((p) => p.key === personKey) || null;
 
   // Which trip of the day this was -- for the chosen person, else the driver.
