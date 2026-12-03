@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   getAdminTripSummary,
   getAssignedTrips,
   getActiveTrips,
 } from "../../api/adminTripManagement/trips";
 
-import SummaryCard from "../../components/adminTrips/SummaryCards";
 import AssignedTripsMonitor from "../../components/adminTrips/AssignedTripsMonitor";
 import ActiveTripsMonitor from "../../components/adminTrips/ActiveTripsMonitor";
 import TripApprovalPipeline from "../../components/adminTrips/TripApprovalPipeline";
@@ -28,6 +27,24 @@ const TripDashboard = () => {
   const [pipelineRefreshKey, setPipelineRefreshKey] = useState(0);
   // Truck type filter (null = all), from the summary's truck_types.
   const [truckTypeId, setTruckTypeId] = useState(null);
+  // One list at a time (the counts are the tabs) -- remembered here.
+  const [tab, setTabState] = useState(() => {
+    try {
+      return localStorage.getItem("trip-dashboard-tab") || "assigned";
+    } catch {
+      return "assigned";
+    }
+  });
+  const setTab = (key) => {
+    setTabState(key);
+    try {
+      localStorage.setItem("trip-dashboard-tab", key);
+    } catch {
+      // not remembered
+    }
+  };
+  const [toFixCount, setToFixCount] = useState(0);
+  const onToFixCount = useCallback((n) => setToFixCount(n), []);
   // Phones: Assigned / Active trips as cards or a compact list --
   // remembered on this device.
   const [phoneView, setPhoneViewState] = useState(() => {
@@ -112,107 +129,128 @@ const TripDashboard = () => {
     <div className="space-y-5">
       <SectionTabs group="Trip Management" />
 
-      {/* Returned trips handed to me to fix (hidden when none) */}
-      <TripsToFixCard />
-
-      {/* SUMMARY */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <SummaryCard label="Assigned Trips" value={summary.assigned_trips} />
-        <SummaryCard label="Active Trips" value={summary.active_trips} />
-        <SummaryCard
-          label="Completed Today"
-          value={summary.completed_today}
-        />
-        <SummaryCard
-          label="2nd+ Trips Today"
-          value={summary.succeeding_trips_today}
-        />
-      </div>
-
-      {/* TRUCK TYPE FILTER: all three tables below */}
-      {truckTypes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-fg-muted">Truck type</span>
-          {[{ id: null, name: "All" }, ...truckTypes].map((t) => (
+      {/* TABS: the counts pick which list shows (one at a time). */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { key: "assigned", label: "Assigned", hint: "Dispatched, not started", value: summary.assigned_trips },
+          { key: "active", label: "Active", hint: "On the road now", value: summary.active_trips },
+          { key: "approval", label: "Approval status", hint: "Finished, in approval", value: null },
+          {
+            key: "fix",
+            label: "To fix",
+            hint: "Returned by Office",
+            value: toFixCount,
+            warn: toFixCount > 0,
+          },
+        ].map((t) => {
+          const on = tab === t.key;
+          return (
             <button
-              key={t.id ?? "all"}
+              key={t.key}
               type="button"
-              onClick={() => setTruckTypeId(t.id)}
-              className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${
-                truckTypeId === t.id
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border text-fg-muted hover:bg-surface-hover"
+              onClick={() => setTab(t.key)}
+              className={`rounded-xl border px-4 py-3 text-left transition ${
+                on
+                  ? "border-primary bg-primary/10 ring-1 ring-primary"
+                  : t.warn
+                    ? "border-warning/50 bg-warning/5 hover:bg-warning/10"
+                    : "border-border bg-surface hover:bg-surface-hover"
               }`}
             >
-              {t.name}
-              {t.id && (
-                <span className="ml-1 font-normal tabular-nums">
-                  {assignedTrips.filter((x) => x.truck_type_id === t.id).length +
-                    activeTrips.filter((x) => x.truck_type_id === t.id).length}
-                </span>
-              )}
+              <p className={`text-2xl font-bold tabular-nums ${on ? "text-primary" : t.warn ? "text-warning" : "text-fg"}`}>
+                {t.value ?? "→"}
+              </p>
+              <p className="text-sm font-semibold text-fg">{t.label}</p>
+              <p className="text-xs text-fg-subtle">{t.hint}</p>
             </button>
-          ))}
+          );
+        })}
+      </div>
+
+      {/* Small stats + truck type filter on one line */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <span className="text-fg-muted">
+          Completed today <b className="tabular-nums text-fg">{summary.completed_today ?? 0}</b>
+        </span>
+        <span className="text-fg-muted">
+          2nd+ trips today <b className="tabular-nums text-fg">{summary.succeeding_trips_today ?? 0}</b>
+        </span>
+        {truckTypes.length > 0 && tab !== "fix" && (
+          <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+            {[{ id: null, name: "All" }, ...truckTypes].map((t) => (
+              <button
+                key={t.id ?? "all"}
+                type="button"
+                onClick={() => setTruckTypeId(t.id)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  truckTypeId === t.id
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-fg-muted hover:bg-surface-hover"
+                }`}
+              >
+                {t.name}
+                {t.id && (
+                  <span className="ml-1 font-normal tabular-nums">
+                    {assignedTrips.filter((x) => x.truck_type_id === t.id).length +
+                      activeTrips.filter((x) => x.truck_type_id === t.id).length}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* THE PICKED LIST */}
+      <section className="space-y-3">
+        {tab === "assigned" && (
+          <>
+            <p className="text-sm text-fg-subtle">Dispatched to a driver, but not yet checked out (started).</p>
+            <AssignedTripsMonitor
+              trips={byTruckType(assignedTrips)}
+              onChanged={loadTrips}
+              phoneView={phoneView}
+              onPhoneViewChange={setPhoneView}
+            />
+          </>
+        )}
+        {tab === "active" && (
+          <>
+            <p className="text-sm text-fg-subtle">
+              Checked out and in progress. Status is the step the driver last did on their phone.
+            </p>
+            <ActiveTripsMonitor
+              trips={byTruckType(activeTrips)}
+              onChanged={loadTrips}
+              phoneView={phoneView}
+              onPhoneViewChange={setPhoneView}
+            />
+          </>
+        )}
+        {tab === "approval" && (
+          <>
+            <p className="text-sm text-fg-subtle">
+              Finished trips and where they are in approval: coordinator, Office, Finance, or approved. Pick
+              Cancelled in the filter for cancelled trips.
+            </p>
+            <TripApprovalPipeline
+              refreshKey={pipelineRefreshKey}
+              truckTypeId={truckTypeId}
+              phoneView={phoneView}
+              onPhoneViewChange={setPhoneView}
+            />
+          </>
+        )}
+        {/* Always mounted (it loads the "To fix" count); shown on its tab. */}
+        <div hidden={tab !== "fix"}>
+          <TripsToFixCard onCount={onToFixCount} />
+          {tab === "fix" && toFixCount === 0 && (
+            <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-fg-subtle">
+              Nothing to fix right now.
+            </p>
+          )}
         </div>
-      )}
-
-      {/* ASSIGNED */}
-      <div>
-        <h2 className="text-lg sm:text-xl font-semibold text-fg mb-4">
-          Assigned Trips
-        </h2>
-
-        <p className="mb-4 text-sm text-fg-subtle">
-          Dispatched to a driver, but not yet checked out (started).
-        </p>
-
-        <AssignedTripsMonitor
-          trips={byTruckType(assignedTrips)}
-          onChanged={loadTrips}
-          phoneView={phoneView}
-          onPhoneViewChange={setPhoneView}
-        />
-      </div>
-
-      {/* ACTIVE */}
-      <div>
-        <h2 className="text-lg sm:text-xl font-semibold text-fg mb-4">
-          Active Trips
-        </h2>
-
-        <p className="mb-4 text-sm text-fg-subtle">
-          Checked out and in progress -- Status reflects whatever step the
-          driver last triggered on their phone.
-        </p>
-
-        <ActiveTripsMonitor
-          trips={byTruckType(activeTrips)}
-          onChanged={loadTrips}
-          phoneView={phoneView}
-          onPhoneViewChange={setPhoneView}
-        />
-      </div>
-
-      {/* APPROVAL STATUS */}
-      <div>
-        <h2 className="text-lg sm:text-xl font-semibold text-fg mb-4">
-          Trip Approval Status
-        </h2>
-
-        <p className="mb-4 text-sm text-fg-subtle">
-          Finished trips and where they are in approval -- Pending
-          Approval (coordinator), Pending Office Approval, Pending Finance
-          Approval, or Approved. Pick Cancelled in the filter for cancelled
-          trips.
-        </p>
-
-        <TripApprovalPipeline
-          refreshKey={pipelineRefreshKey}
-          truckTypeId={truckTypeId}
-          phoneView={phoneView}
-          onPhoneViewChange={setPhoneView}
-        />
-      </div>
+      </section>
     </div>
   );
 };

@@ -8,7 +8,8 @@ import TripDetailsModal from "./TripDetailsModal";
 // Approvals. Whoever approves trips (coordinator admin) also sees the ones
 // handed to coordinators, to fix them on their behalf when they're out.
 // Hidden when there's nothing to fix.
-export default function TripsToFixCard() {
+// onCount(n): the Trip Dashboard's "To fix" tab count.
+export default function TripsToFixCard({ onCount } = {}) {
   const [trips, setTrips] = useState([]);
   const [opened, setOpened] = useState(null);
 
@@ -16,20 +17,25 @@ export default function TripsToFixCard() {
     try {
       const res = await getTripsToFix();
       setTrips(res.data || []);
+      onCount?.((res.data || []).length);
     } catch {
       setTrips([]);
     }
-  }, []);
+  }, [onCount]);
 
   useEffect(() => {
     let cancelled = false;
     getTripsToFix()
-      .then((res) => !cancelled && setTrips(res.data || []))
+      .then((res) => {
+        if (cancelled) return;
+        setTrips(res.data || []);
+        onCount?.((res.data || []).length);
+      })
       .catch(() => !cancelled && setTrips([]));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [onCount]);
 
   if (!trips.length) return null;
   const othersCount = trips.filter((t) => t.on_behalf).length;
