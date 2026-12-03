@@ -129,33 +129,22 @@ const TripDashboard = () => {
     <div className="space-y-5">
       <SectionTabs group="Trip Management" />
 
-      {/* SUMMARY: the four cards (Assigned / Active also open their list) */}
+      {/* SUMMARY: four cards, counts only (the tabs below open the lists) */}
       <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
         {[
-          { label: "Assigned Trips", value: summary.assigned_trips, tab: "assigned" },
-          { label: "Active Trips", value: summary.active_trips, tab: "active" },
+          { label: "Assigned Trips", value: summary.assigned_trips },
+          { label: "Active Trips Today", value: summary.active_today },
           { label: "Completed Today", value: summary.completed_today },
           { label: "2nd+ Trips Today", value: summary.succeeding_trips_today },
-        ].map((c) => {
-          const on = c.tab && tab === c.tab;
-          const Card = c.tab ? "button" : "div";
-          return (
-            <Card
-              key={c.label}
-              {...(c.tab ? { type: "button", onClick: () => setTab(c.tab) } : {})}
-              className={`rounded-xl border px-4 py-4 text-left shadow-sm transition sm:px-5 sm:py-5 md:px-6 md:py-6 ${
-                on
-                  ? "border-primary bg-primary/10 ring-1 ring-primary"
-                  : `border-border bg-surface ${c.tab ? "hover:bg-surface-hover" : ""}`
-              }`}
-            >
-              <p className={`text-xl font-bold sm:text-2xl md:text-3xl ${on ? "text-primary" : "text-fg"}`}>
-                {c.value ?? 0}
-              </p>
-              <p className="mt-1 text-xs text-fg-muted sm:text-sm">{c.label}</p>
-            </Card>
-          );
-        })}
+        ].map((c) => (
+          <div
+            key={c.label}
+            className="rounded-xl border border-border bg-surface px-4 py-4 shadow-sm sm:px-5 sm:py-5 md:px-6 md:py-6"
+          >
+            <p className="text-xl font-bold text-fg sm:text-2xl md:text-3xl">{c.value ?? 0}</p>
+            <p className="mt-1 text-xs text-fg-muted sm:text-sm">{c.label}</p>
+          </div>
+        ))}
       </div>
 
       {/* TABS (one list at a time) + truck type filter */}
