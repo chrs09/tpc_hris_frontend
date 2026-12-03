@@ -129,54 +129,72 @@ const TripDashboard = () => {
     <div className="space-y-5">
       <SectionTabs group="Trip Management" />
 
-      {/* TABS: the counts pick which list shows (one at a time). */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* SUMMARY: the four cards (Assigned / Active also open their list) */}
+      <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
         {[
-          { key: "assigned", label: "Assigned", hint: "Dispatched, not started", value: summary.assigned_trips },
-          { key: "active", label: "Active", hint: "On the road now", value: summary.active_trips },
-          { key: "approval", label: "Approval status", hint: "Finished, in approval", value: null },
-          {
-            key: "fix",
-            label: "To fix",
-            hint: "Returned by Office",
-            value: toFixCount,
-            warn: toFixCount > 0,
-          },
-        ].map((t) => {
-          const on = tab === t.key;
+          { label: "Assigned Trips", value: summary.assigned_trips, tab: "assigned" },
+          { label: "Active Trips", value: summary.active_trips, tab: "active" },
+          { label: "Completed Today", value: summary.completed_today },
+          { label: "2nd+ Trips Today", value: summary.succeeding_trips_today },
+        ].map((c) => {
+          const on = c.tab && tab === c.tab;
+          const Card = c.tab ? "button" : "div";
           return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={`rounded-xl border px-4 py-3 text-left transition ${
+            <Card
+              key={c.label}
+              {...(c.tab ? { type: "button", onClick: () => setTab(c.tab) } : {})}
+              className={`rounded-xl border px-4 py-4 text-left shadow-sm transition sm:px-5 sm:py-5 md:px-6 md:py-6 ${
                 on
                   ? "border-primary bg-primary/10 ring-1 ring-primary"
-                  : t.warn
-                    ? "border-warning/50 bg-warning/5 hover:bg-warning/10"
-                    : "border-border bg-surface hover:bg-surface-hover"
+                  : `border-border bg-surface ${c.tab ? "hover:bg-surface-hover" : ""}`
               }`}
             >
-              <p className={`text-2xl font-bold tabular-nums ${on ? "text-primary" : t.warn ? "text-warning" : "text-fg"}`}>
-                {t.value ?? "→"}
+              <p className={`text-xl font-bold sm:text-2xl md:text-3xl ${on ? "text-primary" : "text-fg"}`}>
+                {c.value ?? 0}
               </p>
-              <p className="text-sm font-semibold text-fg">{t.label}</p>
-              <p className="text-xs text-fg-subtle">{t.hint}</p>
-            </button>
+              <p className="mt-1 text-xs text-fg-muted sm:text-sm">{c.label}</p>
+            </Card>
           );
         })}
       </div>
 
-      {/* Small stats + truck type filter on one line */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <span className="text-fg-muted">
-          Completed today <b className="tabular-nums text-fg">{summary.completed_today ?? 0}</b>
-        </span>
-        <span className="text-fg-muted">
-          2nd+ trips today <b className="tabular-nums text-fg">{summary.succeeding_trips_today ?? 0}</b>
-        </span>
+      {/* TABS (one list at a time) + truck type filter */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1">
+          {[
+            { key: "assigned", label: "Assigned", count: summary.assigned_trips },
+            { key: "active", label: "Active", count: summary.active_trips },
+            { key: "approval", label: "Approval status" },
+            { key: "fix", label: "To fix", count: toFixCount, warn: toFixCount > 0 },
+          ].map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
+                tab === t.key ? "bg-primary text-primary-foreground" : "text-fg-muted hover:bg-surface-hover"
+              }`}
+            >
+              {t.label}
+              {t.count != null && (
+                <span
+                  className={`ml-1.5 rounded-full px-1.5 text-xs tabular-nums ${
+                    tab === t.key
+                      ? "bg-white/20"
+                      : t.warn
+                        ? "bg-warning/20 text-warning"
+                        : "bg-surface-hover"
+                  }`}
+                >
+                  {t.count ?? 0}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
         {truckTypes.length > 0 && tab !== "fix" && (
           <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+            <span className="text-xs font-medium text-fg-muted">Truck type</span>
             {[{ id: null, name: "All" }, ...truckTypes].map((t) => (
               <button
                 key={t.id ?? "all"}
