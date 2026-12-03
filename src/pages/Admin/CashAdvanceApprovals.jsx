@@ -218,7 +218,12 @@ export default function CashAdvanceApprovals({ embedded = false }) {
   const [balancesLoaded, setBalancesLoaded] = useState(false);
   const [recordingId, setRecordingId] = useState(null);
   const [releasingId, setReleasingId] = useState(null);
-  const filteredBalances = balances.filter(matchesRequest);
+  // Balances are per employee: match the employee (or CA number) only --
+  // not who filed it, or one person's search pulls in everyone they filed
+  // for and the "Total outstanding" cards add them up as theirs.
+  const filteredBalances = balances.filter((r) =>
+    matchesSearch(search, r.employee_name, r.reference_no),
+  );
   const balancesPagination = usePagination(filteredBalances, 10);
   // While searching: each matched employee's total still owed, across
   // all their advances.
