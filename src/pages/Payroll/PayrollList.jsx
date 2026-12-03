@@ -261,14 +261,13 @@ const PayrollList = () => {
       try {
         const currentYear = new Date().getFullYear();
 
-        const [employeeData, attendanceData, holidayData] = await Promise.all([
+        // Attendance loads per cutoff (below), not every record ever.
+        const [employeeData, holidayData] = await Promise.all([
           getEmployeeList(),
-          attendanceRecord({ includePhotos: false, scope: "all" }),
           getHolidays(currentYear),
         ]);
 
         setEmployees(employeeData);
-        setAttendance(attendanceData);
         setHolidays(holidayData);
       } catch (error) {
         console.error(error);
@@ -385,6 +384,27 @@ const PayrollList = () => {
     const base = runPeriod || periods[selectedPeriod] || periods[0] || NO_PERIOD;
     return payrollRun?.pay_date ? { ...base, payoutDate: payrollRun.pay_date } : base;
   }, [runPeriod, periods, selectedPeriod, payrollRun?.pay_date]);
+
+  // Attendance for this cutoff only (fast, and no 5000-record cap cutting
+  // off an older cutoff). A generated run shows its snapshot meanwhile.
+  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  useEffect(() => {
+    if (!activePeriod?.cutoffStart || !activePeriod?.cutoffEnd) return undefined;
+    let cancelled = false;
+    setAttendanceLoading(true);
+    attendanceRecord({
+      includePhotos: false,
+      scope: "all",
+      dateFrom: activePeriod.cutoffStart,
+      dateTo: activePeriod.cutoffEnd,
+    })
+      .then((data) => !cancelled && setAttendance(data))
+      .catch((error) => console.error(error))
+      .finally(() => !cancelled && setAttendanceLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [activePeriod?.cutoffStart, activePeriod?.cutoffEnd]);
 
   // "Filed OT" column: overtime requests filed in this cutoff.
   const [filedOvertime, setFiledOvertime] = useState([]);
@@ -2687,7 +2707,7 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
 
       {/* TABLE */}
       <div className="bg-surface border border-border rounded-xl overflow-hidden">
-        {loading ? (
+        {loading || (attendanceLoading && !showSnapshot) ? (
           <div className="flex flex-col items-center justify-center gap-3 p-16">
             <TailSpin
               visible

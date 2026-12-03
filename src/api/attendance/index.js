@@ -18,6 +18,9 @@ export const attendanceRecord = async ({
   // "all" = everyone (Payroll); otherwise an org chart head gets only
   // their team.
   scope,
+  // Payroll: only the cutoff's days (YYYY-MM-DD).
+  dateFrom,
+  dateTo,
 } = {}) => {
   const params = new URLSearchParams();
 
@@ -38,6 +41,9 @@ export const attendanceRecord = async ({
   if (!includePhotos) {
     params.append("include_photos", "false");
   }
+
+  if (dateFrom) params.append("date_from", dateFrom);
+  if (dateTo) params.append("date_to", dateTo);
 
   const res = await api.get(`/attendance/list?${params.toString()}`);
 
