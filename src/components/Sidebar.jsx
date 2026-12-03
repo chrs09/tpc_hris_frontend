@@ -79,10 +79,13 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
   const displayName = localStorage.getItem("full_name") || username;
   const { role, isSuperAdmin, isVisible } = useModuleAccess();
 
-  // Superadmin's global search: Ctrl+K (Cmd+K) or the search buttons.
+  // Global search: Ctrl+K (Cmd+K) or the search buttons. Superadmin and
+  // admins; admins only find what their modules open (backend
+  // global_search.py GROUP_ACCESS).
+  const canSearch = isSuperAdmin || role === "admin";
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
-    if (!isSuperAdmin) return undefined;
+    if (!canSearch) return undefined;
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -91,7 +94,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isSuperAdmin]);
+  }, [canSearch]);
 
   // "View As" -- superadmin picks another user to see their live,
   // read-only view (Sidebar, dashboards, data), lives in the greeting
@@ -226,14 +229,14 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
 
   return (
     <>
-      {isSuperAdmin && <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />}
+      {canSearch && <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />}
 
       {/* MOBILE TOP BAR (title + alerts) */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-50 flex h-14 items-center justify-between gap-3 border-b border-border bg-surface/95 px-4 text-fg backdrop-blur">
         <h1 className="min-w-0 flex-1 truncate text-lg font-bold">
           {isMobileOpen ? "Menu" : currentPageLabel}
         </h1>
-        {isSuperAdmin && (
+        {canSearch && (
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
@@ -426,8 +429,8 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
             </div>
           )}
 
-          {/* GLOBAL SEARCH (superadmin) */}
-          {isSuperAdmin && (
+          {/* GLOBAL SEARCH (superadmin + admins) */}
+          {canSearch && (
             <button
               type="button"
               onClick={() => setSearchOpen(true)}

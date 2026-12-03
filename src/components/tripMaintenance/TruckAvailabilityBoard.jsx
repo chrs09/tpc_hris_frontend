@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getFleetBoard } from "../../api/adminTripManagement/fleet";
 import UnitStatusBadge from "./UnitStatusBadge";
+import TripDetailsModal from "../adminTrips/TripDetailsModal";
 
 // Trip Dispatch: which trucks can be assigned right now. Groups:
 // Available / Assigned + In transit / Motorpool (breakdown, maintenance) /
@@ -13,6 +14,8 @@ const GROUP_STYLES = {
 };
 
 export default function TruckAvailabilityBoard() {
+  // Trip opened from a truck's status line.
+  const [openTrip, setOpenTrip] = useState(null);
   const [board, setBoard] = useState(null);
   const [group, setGroup] = useState("available");
   const [truckType, setTruckType] = useState("");
@@ -124,11 +127,29 @@ export default function TruckAvailabilityBoard() {
                   <td className="px-3 py-2 text-fg-muted">{u.assigned_driver_name || "-"}</td>
                   <td className="px-3 py-2">
                     <UnitStatusBadge unit={u} />
-                    {(u.status_reason || u.trip_code) && (
-                      <p className="mt-1 max-w-xs text-xs text-fg-subtle">
-                        {u.trip_code ? `Trip ${u.trip_code}` : u.status_reason}
-                        {u.status_until ? ` · back ${u.status_until}` : ""}
-                      </p>
+                    {u.trip_id ? (
+                      // The trip holding this truck: open it (driver,
+                      // shipment no., cancel / edit from its page).
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenTrip({ id: u.trip_id, trip_code: u.trip_code, status_label: u.status_label })
+                        }
+                        className="mt-1 block max-w-xs text-left text-xs font-medium text-primary hover:underline"
+                        title="Open this trip"
+                      >
+                        Trip {u.trip_code || `#${u.trip_id}`}
+                        {u.trip_driver_name && u.trip_driver_name !== u.assigned_driver_name
+                          ? ` · ${u.trip_driver_name}`
+                          : ""}
+                      </button>
+                    ) : (
+                      (u.status_reason || u.trip_code) && (
+                        <p className="mt-1 max-w-xs text-xs text-fg-subtle">
+                          {u.trip_code ? `Trip ${u.trip_code}` : u.status_reason}
+                          {u.status_until ? ` · back ${u.status_until}` : ""}
+                        </p>
+                      )
                     )}
                   </td>
                 </tr>
@@ -137,6 +158,7 @@ export default function TruckAvailabilityBoard() {
           </table>
         </div>
       )}
+      {openTrip && <TripDetailsModal trip={openTrip} onClose={() => setOpenTrip(null)} />}
     </div>
   );
 }

@@ -498,12 +498,29 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
         return acc;
       }, {}),
     );
-    const holidayTripPay = trips
-      .filter((t) => Number(t.premium) > 0 && /holiday/i.test(t.premiumLabel || ""))
-      .reduce((s, t) => s + Number(t.premium), 0);
-    const restDayTripPay = trips
-      .filter((t) => Number(t.premium) > 0 && !/holiday/i.test(t.premiumLabel || ""))
-      .reduce((s, t) => s + Number(t.premium), 0);
+    // Holiday / rest day premiums by type (premiumLabel, e.g. "Regular
+    // holiday on rest day +160%"). Regular, Special and Rest Day always
+    // show; the "on rest day" holiday types only when there's an amount.
+    const PREMIUM_TYPES = [
+      ["Regular holiday", "Regular Holiday Pay", true],
+      ["Regular holiday on rest day", "Regular Holiday on Rest Day", false],
+      ["Special holiday", "Special Holiday Pay", true],
+      ["Special holiday on rest day", "Special Holiday on Rest Day", false],
+      ["Rest day", "Rest Day Pay", true],
+    ];
+    const premiumLines = PREMIUM_TYPES.map(([key, label, always]) => {
+      const list = trips.filter(
+        (t) => Number(t.premium) > 0 && (t.premiumLabel || "").replace(/\s*\+\d+%$/, "") === key,
+      );
+      const pct = list[0]?.premiumLabel?.match(/\+(\d+)%$/)?.[1];
+      return {
+        label,
+        always,
+        count: list.length,
+        pct,
+        amount: list.reduce((s, t) => s + Number(t.premium), 0),
+      };
+    }).filter((l) => l.always || l.amount > 0);
     const incentiveLines = (payroll.incentiveLines || []).filter((l) => Number(l.amount) > 0);
     const totalGross = grossPay + incentivesPay + reimbursementsPay;
     const totalNet = netPay + incentivesPay + reimbursementsPay;
@@ -562,8 +579,14 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
               <SheetRow label={payroll.othersNote || "Others"} value={peso(otherEarnings)} />
             )}
             <SheetRow label="Allowances" value={peso(tripAllowance)} />
-            <SheetRow label="Holiday Pay" value={peso(holidayTripPay)} />
-            <SheetRow label="Rest Day Pay" value={peso(restDayTripPay)} />
+            {premiumLines.map((l) => (
+              <SheetRow
+                key={l.label}
+                label={l.label}
+                sub={l.count ? `(${l.count} trip${l.count === 1 ? "" : "s"} · +${l.pct}%)` : null}
+                value={peso(l.amount)}
+              />
+            ))}
 
             <div className="mt-0.5 bg-yellow-300 px-1 py-[2px]">Incentives</div>
             {incentiveLines.length ? (
