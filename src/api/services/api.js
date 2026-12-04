@@ -7,9 +7,6 @@ const api = axios.create({
   baseURL: API_URL,
 });
 
-// Short-lived cache for HRIS GETs; any save clears it (see apiCache.js).
-installApiCache(api);
-
 // ✅ Attach token automatically
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("access_token");
@@ -43,13 +40,16 @@ const notifyLoadingChange = () => {
 };
 
 api.interceptors.request.use((config) => {
+  // Answered from the cache (apiCache.js): nothing to wait for.
+  if (config.__cacheHit) return config;
   activeRequestCount += 1;
   notifyLoadingChange();
 
   return config;
 });
 
-const settleRequest = () => {
+const settleRequest = (config) => {
+  if (config?.__cacheHit) return;
   activeRequestCount = Math.max(activeRequestCount - 1, 0);
   notifyLoadingChange();
 };
@@ -87,11 +87,11 @@ api.interceptors.request.use((config) => {
 // ✅ Global response interceptor
 api.interceptors.response.use(
   (response) => {
-    settleRequest();
+    settleRequest(response.config);
     return response;
   },
   (error) => {
-    settleRequest();
+    settleRequest(error.config);
 
     // A 401 from login / password reset is a wrong password or a bad link
     // (shown on that page), not an expired session.
@@ -105,5 +105,9 @@ api.interceptors.response.use(
     return Promise.reject(error);
   },
 );
+
+// Short-lived cache for HRIS GETs; any save clears it (see apiCache.js).
+// Installed last so it runs first on each request.
+installApiCache(api);
 
 export default api;

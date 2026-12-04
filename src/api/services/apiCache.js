@@ -64,6 +64,19 @@ const keyFor = (config) => {
   return `${token.slice(-24)}|${config.url}|${params}`;
 };
 
+/**
+ * What's cached for a GET right now, without a request -- so a page can
+ * draw it on the first render instead of a spinner. `fresh` is false once
+ * the TTL has passed (the page should still load in the background); null
+ * when nothing is cached (or a save has cleared it).
+ */
+export const peekApiCache = (url, params) => {
+  if (ttlFor(url) <= 0) return null;
+  const hit = store.get(keyFor({ url, params }));
+  if (!hit) return null;
+  return { data: structuredClone(hit.response.data), fresh: hit.expires > Date.now() };
+};
+
 const cacheable = (config) =>
   (config.method || "get").toLowerCase() === "get" &&
   !config.fresh &&
@@ -92,8 +105,10 @@ const copyOf = (response, config) => ({
 });
 
 /**
- * Hook the cache into an axios instance. Install it before the other
- * interceptors so cache hits skip the loading bar and the network.
+ * Hook the cache into an axios instance. Install it after the other
+ * interceptors: axios runs request interceptors last-installed first, so
+ * the cache decides before the loading bar counts the request (cache hits
+ * set config.__cacheHit and are not counted).
  */
 export const installApiCache = (api) => {
   api.interceptors.request.use((config) => {
@@ -102,12 +117,15 @@ export const installApiCache = (api) => {
     const hit = store.get(key);
     if (hit && hit.expires > Date.now()) {
       config.adapter = () => Promise.resolve(copyOf(hit.response, config));
+      config.__cacheHit = true; // no loading bar
       return config;
     }
-    if (hit) store.delete(key);
+    // An expired entry stays until the new answer replaces it, so pages can
+    // still draw it (peekApiCache) while this request runs.
     const pending = inFlight.get(key);
     if (pending) {
       config.adapter = () => pending.then((res) => copyOf(res, config));
+      config.__cacheHit = true; // the first request already shows the bar
       return config;
     }
     // First request for this URL: run it with the normal adapter and let
