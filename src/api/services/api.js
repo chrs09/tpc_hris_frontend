@@ -1,10 +1,14 @@
 import axios from "axios";
 import { API_URL } from "../config";
 import { isImpersonating } from "../../utils/impersonation";
+import { installApiCache } from "./apiCache";
 
 const api = axios.create({
   baseURL: API_URL,
 });
+
+// Short-lived cache for HRIS GETs; any save clears it (see apiCache.js).
+installApiCache(api);
 
 // ✅ Attach token automatically
 api.interceptors.request.use((config) => {

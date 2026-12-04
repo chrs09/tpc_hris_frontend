@@ -20,6 +20,7 @@ import FixAndSubmitModal from "../../components/applicants/FixAndSubmitModal";
 import { usePageCanEdit } from "../../hooks/usePageCanEdit";
 import ViewToggle from "../../components/ui/viewToggle/ViewToggle";
 import useViewType from "../../hooks/useViewType";
+import { clearApiCache } from "../../api/services/apiCache";
 
 const COLUMNS = [
   { key: "pending", label: "Pending" },
@@ -2285,7 +2286,10 @@ export default function ApplicantsPage() {
               />
 
               <button
-                onClick={loadApplicants}
+                onClick={() => {
+                  clearApiCache("/admin/applicants");
+                  loadApplicants();
+                }}
                 className="rounded-2xl bg-fg px-5 py-3 font-medium text-background transition hover:opacity-90"
               >
                 Refresh
