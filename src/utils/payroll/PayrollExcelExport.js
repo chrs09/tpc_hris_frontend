@@ -148,7 +148,8 @@ export const exportPayrollExcel = async (
 
       row.leavePay,
 
-      row.others,
+      // Others + helper trips (also works as helper).
+      (row.others || 0) + (row.helperTripsPay || 0),
 
       row.grossPay,
 

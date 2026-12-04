@@ -1446,6 +1446,29 @@ const PayrollList = () => {
         const others = Number(adj.others || 0);
         const othersNote = adj.othersNote || "";
 
+        // ===== Helper trips (also works as helper) =====
+        // A non-helper ticked "Also works as helper" on the 201 (e.g. a
+        // Motorpool mechanic): each trip they went out on as a helper adds
+        // the helper trip rate (1st / next of the day) on top of their pay.
+        let helperTripsPay = 0;
+        let helperTripsCount = 0;
+        if (!isTripBasedEmployee && employee.also_helper) {
+          const seen = new Set();
+          records.forEach((record) => {
+            let nth = 0;
+            (record.trip_tickets || []).forEach((trip) => {
+              if (trip.role !== "helper" || seen.has(trip.trip_id)) return;
+              seen.add(trip.trip_id);
+              nth += 1;
+              helperTripsPay += Number(
+                (nth === 1 ? trip.helper_first_trip_rate : trip.helper_next_trip_rate) || 0,
+              );
+              helperTripsCount += 1;
+            });
+          });
+          helperTripsPay = Math.round(helperTripsPay * 100) / 100;
+        }
+
         // ===== Gross pay =====
         // Computed before statutory deductions since SSS and PHIC are now
         // calculated as a percentage of gross pay for the cutoff.
@@ -1460,7 +1483,8 @@ const PayrollList = () => {
             rhPay +
             restDayPay +
             leavePay +
-            others;
+            others +
+            helperTripsPay;
         } else {
           grossPay =
             basicPay +
@@ -1470,7 +1494,8 @@ const PayrollList = () => {
             rhPay +
             restDayPay +
             leavePay +
-            others;
+            others +
+            helperTripsPay;
         }
 
         // ===== Statutory deductions =====
@@ -1846,6 +1871,8 @@ const PayrollList = () => {
           leavePay,
           others,
           othersNote,
+          helperTripsPay,
+          helperTripsCount,
           sssDeduction,
           sssBracket,
           sssBase,

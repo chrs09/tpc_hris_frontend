@@ -962,6 +962,9 @@ export default function StartTripForDriverCard({
                                 · Driver{helper.busy_trip ? `, on ${helper.busy_trip}` : ""}
                               </span>
                             )}
+                            {helper.also_helper && (
+                              <span className="ml-1 text-xs text-fg-subtle">· {helper.department}, also helper</span>
+                            )}
                           </span>
                         </label>
                       );

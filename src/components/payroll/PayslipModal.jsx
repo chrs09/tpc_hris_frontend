@@ -343,6 +343,9 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
   const leavePay = Number(payroll.leavePay ?? 0);
 
   const otherEarnings = Number(payroll.others ?? 0);
+  // Also works as helper: helper trip pay on top (older payslips: 0).
+  const helperTripsPay = Number(payroll.helperTripsPay ?? 0);
+  const helperTripsCount = Number(payroll.helperTripsCount ?? 0);
 
   // Approved Incentive Runs paid with this payroll -- separate from
   // earnings / net pay (shown after NET PAY with the take-home).
@@ -355,7 +358,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
   // ===================================================
 
   const totalOtherEarnings =
-    allowancePay + otPay + shPay + rhPay + restDayPay + leavePay + otherEarnings;
+    allowancePay + otPay + shPay + rhPay + restDayPay + leavePay + otherEarnings + helperTripsPay;
 
   // ===================================================
   // TOTAL EARNINGS
@@ -908,6 +911,14 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
           <PayslipValue label="Allowance" value={allowancePay} isMoney />
 
           <PayslipValue label="Leave Pay" value={leavePay} isMoney />
+
+          {helperTripsPay > 0 && (
+            <PayslipValue
+              label={`Helper Trips (${helperTripsCount} trip${helperTripsCount === 1 ? "" : "s"})`}
+              value={helperTripsPay}
+              isMoney
+            />
+          )}
 
           <PayslipValue
             label={payroll.othersNote ? `Other Earnings (${payroll.othersNote})` : "Other Earnings"}

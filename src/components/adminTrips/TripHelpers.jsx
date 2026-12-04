@@ -229,6 +229,9 @@ export function EditHelpersModal({ trip, onClose, onSaved, finished = false }) {
                             Driver{o.busy_trip ? `, on ${o.busy_trip}` : ""}
                           </span>
                         )}
+                        {o.also_helper && (
+                          <span className="block text-[11px] text-fg-subtle">{o.department}, also helper</span>
+                        )}
                       </span>
                     </label>
                   );

@@ -415,6 +415,17 @@ export default function EmployeeForm({
               onChange={handleChange}
               options={["Yes", "No"]}
             />
+            {/* Not a helper by position but sometimes goes out as one
+                (e.g. a Motorpool mechanic): listed in Trip Dispatch's
+                helpers, paid the helper trip rate on top of their pay. */}
+            <EditableField
+              label="Also works as helper"
+              field="also_helper"
+              value={formData.also_helper || "No"}
+              isEditing={isEditing}
+              onChange={handleChange}
+              options={["Yes", "No"]}
+            />
             <EditableField
               label="Date Hired"
               field="date_hired"
