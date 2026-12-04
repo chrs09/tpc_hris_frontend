@@ -157,6 +157,12 @@ export const MODULE_GROUPS = [
         path: "/dashboard/admin/trip-categories",
       },
       {
+        // Preset trip budget per lane.
+        key: "lane_budgets",
+        label: "Lane Budgets",
+        path: "/dashboard/admin/lane-budgets",
+      },
+      {
         key: "origins",
         label: "Hubs",
         path: "/dashboard/admin/origins",

@@ -83,6 +83,10 @@ export const ROLE_ACCESS_GROUPS = [
         roles: ["superadmin", "coordinator_admin"],
       },
       {
+        label: "Lane Budgets",
+        roles: ["superadmin", "coordinator_admin"],
+      },
+      {
         label: "Origins",
         roles: ["superadmin", "coordinator_admin"],
       },

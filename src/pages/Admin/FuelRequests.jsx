@@ -324,7 +324,12 @@ export function FuelRequestModal({ requestId, onClose, onChanged }) {
     let cancelled = false;
     getFuelRequest(requestId)
       .then((data) => {
-        if (!cancelled) setReq(data);
+        if (cancelled) return;
+        setReq(data);
+        // Start from the lane's usual fuel (Lane Budgets).
+        if (data?.status === "pending" && data?.lane_fuel?.liters) {
+          setLiters((prev) => prev || String(data.lane_fuel.liters));
+        }
       })
       .catch((error) => {
         if (cancelled) return;
@@ -557,6 +562,36 @@ export function FuelRequestModal({ requestId, onClose, onChanged }) {
                       placeholder="e.g. 45"
                     />
                   </div>
+                  {req.lane_fuel && (
+                    <div className="rounded-xl border border-border bg-surface-hover/60 px-3 py-2 text-xs sm:col-span-3">
+                      <p className="font-semibold text-fg">
+                        Trip {req.lane_fuel.shipment || req.lane_fuel.trip_code}
+                        {req.lane_fuel.lane ? ` · ${req.lane_fuel.lane}` : ""}
+                      </p>
+                      {req.lane_fuel.has_budget ? (
+                        <p className="mt-0.5 text-fg-muted">
+                          Usual fuel for this lane:{" "}
+                          <b className="text-fg">
+                            {req.lane_fuel.liters != null ? `${req.lane_fuel.liters} L` : "no liters set"}
+                          </b>
+                          {req.lane_fuel.amount != null
+                            ? ` · ₱${Number(req.lane_fuel.amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                            : ""}
+                          {req.lane_fuel.liters != null && String(req.lane_fuel.liters) !== liters && (
+                            <button
+                              type="button"
+                              onClick={() => setLiters(String(req.lane_fuel.liters))}
+                              className="ml-2 font-semibold text-primary hover:underline"
+                            >
+                              Use {req.lane_fuel.liters} L
+                            </button>
+                          )}
+                        </p>
+                      ) : (
+                        <p className="mt-0.5 text-warning">This trip&apos;s lane has no budget yet (Lane Budgets).</p>
+                      )}
+                    </div>
+                  )}
                   <div className="sm:col-span-3">
                     <label className="mb-1 block text-xs font-medium text-fg-subtle">
                       Code expires

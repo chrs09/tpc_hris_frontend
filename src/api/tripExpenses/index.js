@@ -90,3 +90,8 @@ export const reviewTripExpense = async (id, payload) =>
 // Payroll: { "<employee id>": { total, lines: [{ id, kind, label, amount }] } }.
 export const getReimbursementsForPayroll = async (start, end) =>
   (await api.get("/trip-expenses/payroll/reimbursements", { params: { start, end } })).data;
+
+// The trip's lane budget (Lane Budgets snapshot) -- office only; drivers
+// get { hidden: true }.
+export const getTripLaneBudget = async (tripId) =>
+  (await api.get(`/trip-expenses/trips/${tripId}/budget`)).data;

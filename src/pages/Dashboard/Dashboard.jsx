@@ -23,6 +23,7 @@ import TripMaintenance from "../Admin/TripMaintenance";
 import UtilizationSettings from "../Admin/UtilizationSettings";
 import FuelConsumption from "../Admin/FuelConsumption";
 import TripCategoriesPage from "../Admin/TripCategoriesPage";
+import LaneBudgetsPage from "../Admin/LaneBudgetsPage";
 import OriginsPage from "../Admin/OriginsPage";
 import SuppliersPage from "../Admin/SuppliersPage";
 import TripPlanning from "../Coordinator/TripPlanning";
@@ -207,6 +208,7 @@ const Dashboard = () => {
           {/* Moved to Approvals -> Fuel Request */}
           <Route path="admin/fuel-requests" element={<FuelRequestsRedirect />} />
           <Route path="admin/trip-categories" element={<TripCategoriesPage />} />
+          <Route path="admin/lane-budgets" element={<LaneBudgetsPage />} />
           <Route path="admin/origins" element={<OriginsPage />} />
           <Route path="admin/suppliers" element={<SuppliersPage />} />
           <Route path="admin/shipment-planning" element={<TripPlanning />} />

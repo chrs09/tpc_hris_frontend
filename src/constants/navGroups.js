@@ -257,6 +257,14 @@ export function getNavGroups(role) {
           moduleKey: "trip_management.trip_categories",
         },
         {
+          // Preset trip budget per lane (ops / dispatch edit; Accounting
+          // views via the Org Chart tick).
+          label: "Lane Budgets",
+          path: "/dashboard/admin/lane-budgets",
+          roles: ["superadmin", "coordinator_admin"],
+          moduleKey: "trip_management.lane_budgets",
+        },
+        {
           label: "Hubs",
           path: "/dashboard/admin/origins",
           roles: ["superadmin", "coordinator_admin"],

@@ -18,6 +18,7 @@ import ApprovalProgress from "../approvals/ApprovalProgress";
 import ApprovedBy from "../approvals/ApprovedBy";
 import TripExpenseStatus from "./TripExpenseStatus";
 import { peso } from "./format";
+import LaneBudgetPanel from "./LaneBudgetPanel";
 
 
 const inputClass =
@@ -171,6 +172,8 @@ export default function TripExpenseDetail({ expense, mode, onClose, onChanged })
               )}
             </section>
           )}
+
+          <LaneBudgetPanel expense={expense} />
 
           {/* Actual expenses: editable while liquidating / drafting */}
           {expense.status !== "for_review" &&
