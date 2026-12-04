@@ -5,6 +5,10 @@ import SearchInput from "../../components/ui/searchInput/SearchInput";
 import { TABLE_HEAD, TABLE_ROW, TABLE_WRAP } from "../../components/ui/table/tableStyles";
 import { getFuelConsumption } from "../../api/adminTripManagement/fleet";
 import { matchesSearch } from "../../utils/search";
+import { DivergingBars, LineChart, ShareBars } from "../../components/fleet/FuelCharts";
+
+// Categorical series colors (index.css), fixed order.
+const seriesColor = (i) => `var(--series-${(i % 6) + 1})`;
 
 // Fleet Management -> Fuel Consumption: average km per liter per vehicle
 // type and per vehicle, by week or month. Built from the drivers' fuel
@@ -180,12 +184,62 @@ export default function FuelConsumption() {
   );
 
   const fleet = data?.fleet?.total;
+  // Latest period with a figure vs the one before it.
+  const measured = periods.filter((p) => data?.fleet?.periods?.[p.key]?.km_per_liter);
+  const last = measured[measured.length - 1];
+  const prev = measured[measured.length - 2];
+  const change = (field) => {
+    const a = data?.fleet?.periods?.[last?.key]?.[field];
+    const b = data?.fleet?.periods?.[prev?.key]?.[field];
+    return a != null && b ? ((a - b) / b) * 100 : null;
+  };
   const cards = [
-    { label: "Average km / liter", value: num(fleet?.km_per_liter, 2) },
-    { label: "Km measured", value: num(fleet?.km, 0) },
-    { label: "Liters used", value: num(fleet?.liters, 0) },
-    { label: "Cost per km", value: peso(fleet?.cost_per_km) },
+    { label: "Average km / liter", value: num(fleet?.km_per_liter, 2), delta: change("km_per_liter"), upIsGood: true },
+    { label: "Km measured", value: num(fleet?.km, 0), delta: change("km") },
+    { label: "Liters used", value: num(fleet?.liters, 0), delta: change("liters") },
+    { label: "Cost per km", value: peso(fleet?.cost_per_km), delta: change("cost_per_km"), upIsGood: false },
   ];
+
+  // Charts. A type keeps its color (its place in the full list).
+  const typeColor = Object.fromEntries((data?.by_type || []).map((t, i) => [t.truck_type, seriesColor(i)]));
+  const trendSeries = [
+    ...(data?.by_type || []).map((t) => ({
+      key: t.truck_type,
+      label: t.truck_type,
+      color: typeColor[t.truck_type],
+      values: Object.fromEntries(periods.map((p) => [p.key, t.periods?.[p.key]?.km_per_liter ?? null])),
+    })),
+    ...((data?.by_type || []).length > 1
+      ? [
+          {
+            key: "_fleet",
+            label: "All vehicles",
+            color: "var(--fg-muted)",
+            dashed: true,
+            values: Object.fromEntries(periods.map((p) => [p.key, data.fleet.periods?.[p.key]?.km_per_liter ?? null])),
+          },
+        ]
+      : []),
+  ];
+  const shareRows = (data?.by_type || [])
+    .map((t) => ({
+      key: t.truck_type,
+      label: t.truck_type,
+      value: t.total.fill_liters,
+      color: typeColor[t.truck_type],
+      detail: `${t.units} unit${t.units === 1 ? "" : "s"}${t.total.fill_amount ? ` · ${peso(t.total.fill_amount)}` : ""}`,
+    }))
+    .sort((a, b) => b.value - a.value);
+  const vsFleet = (data?.by_unit || [])
+    .filter((u) => u.total.km_per_liter && fleet?.km_per_liter)
+    .map((u) => ({
+      key: u.unit_id,
+      label: u.plate_number || u.unit_code,
+      sub: u.truck_type,
+      value: u.total.km_per_liter,
+      pct: (u.total.km_per_liter / fleet.km_per_liter - 1) * 100,
+    }))
+    .sort((a, b) => b.pct - a.pct);
 
   return (
     <div className="space-y-5">
@@ -246,9 +300,51 @@ export default function FuelConsumption() {
           <div key={c.label} className="rounded-xl border border-border bg-surface px-4 py-4 shadow-sm sm:px-5">
             <p className="text-xl font-bold text-fg sm:text-2xl">{data ? c.value : "-"}</p>
             <p className="mt-1 text-xs text-fg-muted sm:text-sm">{c.label}</p>
+            {data && c.delta != null && (
+              <p
+                className={`mt-1 text-[11px] font-semibold ${
+                  c.upIsGood == null
+                    ? "text-fg-muted"
+                    : (c.delta >= 0) === c.upIsGood
+                      ? "text-success"
+                      : "text-danger"
+                }`}
+                title={`${last?.label} vs ${prev?.label}`}
+              >
+                {c.delta >= 0 ? "▲ +" : "▼ "}
+                {num(c.delta, 1)}% <span className="font-normal text-fg-subtle">vs {prev?.label}</span>
+              </p>
+            )}
           </div>
         ))}
       </div>
+
+      {data && (data.by_type.length > 0 ? (
+        <div className="grid gap-4 xl:grid-cols-5">
+          <section className="rounded-2xl border border-border bg-surface p-4 xl:col-span-3">
+            <h2 className="text-base font-semibold text-fg">Average km / liter {group === "week" ? "per week" : "per month"}</h2>
+            <p className="mb-3 text-xs text-fg-subtle">By vehicle type. Higher is better. Hover for the figures.</p>
+            <LineChart periods={periods} series={trendSeries} />
+          </section>
+          <section className="rounded-2xl border border-border bg-surface p-4 xl:col-span-2">
+            <h2 className="text-base font-semibold text-fg">Share of fuel by vehicle type</h2>
+            <p className="mb-3 text-xs text-fg-subtle">Liters fueled in this range, % of the total.</p>
+            <ShareBars rows={shareRows} valueLabel="L" />
+          </section>
+          {vsFleet.length > 0 && (
+            <section className="rounded-2xl border border-border bg-surface p-4 xl:col-span-5">
+              <h2 className="text-base font-semibold text-fg">Vehicles vs fleet average</h2>
+              <p className="mb-3 text-xs text-fg-subtle">
+                Each vehicle&apos;s km / liter in this range, % above or below the fleet average of{" "}
+                {num(fleet?.km_per_liter, 2)} km/L.
+              </p>
+              <div className={vsFleet.length > 14 ? "max-h-[420px] overflow-y-auto pr-1" : ""}>
+                <DivergingBars rows={vsFleet} betterLabel="More km per liter" worseLabel="Fewer km per liter" />
+              </div>
+            </section>
+          )}
+        </div>
+      ) : null)}
 
       {data && (
         <>
