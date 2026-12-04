@@ -6,7 +6,7 @@ import { TripSourceBadge } from "./TripHelpers";
 import AddDocButton from "./AddDocButton";
 import { ChangeTripCategoryModal } from "./TripCategoryModals";
 import { canChangeTripCategory } from "../../api/adminTripManagement/tripCategory";
-import { ChangeTripDateModal } from "./TripDateModals";
+import { ChangeTripDateModal, EditStepTimesModal } from "./TripDateModals";
 import { canChangeTripDate } from "../../api/adminTripManagement/tripDate";
 
 // Trip Dashboard -> Trip Approval Status -> View: one trip's details at any
@@ -243,6 +243,7 @@ export default function TripDetailsModal({ trip, onClose, fixMode = false, onFix
   // Superadmin: move a trip encoded on the wrong day / order.
   const [canChangeDate, setCanChangeDate] = useState(false);
   const [changingDate, setChangingDate] = useState(false);
+  const [editingSteps, setEditingSteps] = useState(false);
   useEffect(() => {
     if (fixMode) return;
     canChangeTripCategory().then(setCanChangeCategory).catch(() => setCanChangeCategory(false));
@@ -475,7 +476,31 @@ export default function TripDetailsModal({ trip, onClose, fixMode = false, onFix
                     />
                   )}
                 </Detail>
-                <Detail label="Finished">{details.end_time}</Detail>
+                <Detail label="Finished">
+                  <span className="inline-flex items-center gap-1.5">
+                    {details.end_time || "-"}
+                    {canChangeDate && details.start_time && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingSteps(true)}
+                        title="Edit each step's time (checked out, stores, checked in)"
+                        className="rounded px-1 text-[11px] font-semibold text-primary hover:underline"
+                      >
+                        Edit step times
+                      </button>
+                    )}
+                  </span>
+                  {editingSteps && (
+                    <EditStepTimesModal
+                      trip={{ id: trip.id, trip_code: details.trip_code || trip.trip_code, ticket_no: details.ticket_no }}
+                      onClose={() => setEditingSteps(false)}
+                      onSaved={async () => {
+                        await reload();
+                        onUpdated?.();
+                      }}
+                    />
+                  )}
+                </Detail>
               </div>
 
               <Section title={`Helpers (${helpers.length})`}>
