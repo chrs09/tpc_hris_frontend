@@ -912,19 +912,6 @@ const PendingTripsCard = ({
                                 >
                                   Page {i + 1}
                                 </button>
-                                {canReplacePhotos && (
-                                (canEditPage ? (
-                                  <button
-                                  type="button"
-                                  onClick={() => triggerReplace(photo.id)}
-                                  disabled={replacingFileId === photo.id}
-                                  title="Replace this photo"
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-fg-muted hover:text-primary disabled:opacity-50"
-                                >
-                                  <FontAwesomeIcon icon={faPenToSquare} />
-                                </button>
-                                ) : null)
-                                )}
                                 {canReplacePhotos && canEditPage && selectedTrip.invoice_photos.length > 1 && (
                                   <button
                                     type="button"
@@ -987,19 +974,6 @@ const PendingTripsCard = ({
                                 >
                                   Page {i + 1}
                                 </button>
-                                {canReplacePhotos && (
-                                (canEditPage ? (
-                                  <button
-                                  type="button"
-                                  onClick={() => triggerReplace(photo.id)}
-                                  disabled={replacingFileId === photo.id}
-                                  title="Replace this photo"
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-fg-muted hover:text-primary disabled:opacity-50"
-                                >
-                                  <FontAwesomeIcon icon={faPenToSquare} />
-                                </button>
-                                ) : null)
-                                )}
                                 {canReplacePhotos && canEditPage && selectedTrip.lm_photos.length > 1 && (
                                   <button
                                     type="button"
@@ -1058,26 +1032,6 @@ const PendingTripsCard = ({
                             >
                               <FontAwesomeIcon icon={faEye} />
                             </button>
-                            {canReplacePhotos && (
-                            (canEditPage ? (
-                              <button
-                              type="button"
-                              onClick={() =>
-                                triggerReplace(
-                                  selectedTrip.lm_checkout_stamped_photo.id,
-                                )
-                              }
-                              disabled={
-                                replacingFileId ===
-                                selectedTrip.lm_checkout_stamped_photo.id
-                              }
-                              title="Replace this photo"
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-fg-muted hover:text-primary disabled:opacity-50"
-                            >
-                              <FontAwesomeIcon icon={faPenToSquare} />
-                            </button>
-                            ) : null)
-                            )}
                           </div>
                         ) : canReplacePhotos && canEditPage ? (
                           <AddDocButton
@@ -1124,24 +1078,6 @@ const PendingTripsCard = ({
                         >
                           <FontAwesomeIcon icon={faEye} />
                         </button>
-                        {canReplacePhotos && (
-                        (canEditPage ? (
-                          <button
-                          type="button"
-                          onClick={() =>
-                            triggerReplace(selectedTrip.stamped_invoice_photo.id)
-                          }
-                          disabled={
-                            replacingFileId ===
-                            selectedTrip.stamped_invoice_photo.id
-                          }
-                          title="Replace this photo"
-                          className="shrink-0 flex h-10 w-10 items-center justify-center rounded-lg border border-border text-fg-muted hover:text-primary disabled:opacity-50"
-                        >
-                          <FontAwesomeIcon icon={faPenToSquare} />
-                        </button>
-                        ) : null)
-                        )}
                       </div>
                     ) : canReplacePhotos && canEditPage ? (
                       <AddDocButton
