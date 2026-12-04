@@ -358,6 +358,15 @@ export function getNavGroups(role) {
           moduleKey: "fleet_management.vehicle_list",
         },
         {
+          // km/L per vehicle type and per vehicle, by week / month.
+          // Superadmin + Org Chart tick (fleet manager, finance,
+          // management).
+          label: "Fuel Consumption",
+          path: "/dashboard/admin/fuel-consumption",
+          roles: ["superadmin"],
+          moduleKey: "fleet_management.fuel_consumption",
+        },
+        {
           // Base days per month -- Truck Utilization's denominator.
           label: "Utilization Settings",
           path: "/dashboard/admin/utilization-settings",

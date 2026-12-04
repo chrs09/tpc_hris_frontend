@@ -117,6 +117,7 @@ export const ROLE_ACCESS_GROUPS = [
         roles: ["superadmin", "coordinator_admin"],
       },
       { label: "Fuel Requests", roles: ["superadmin", "coordinator_admin"] },
+      { label: "Fuel Consumption", roles: ["superadmin"] },
     ],
   },
   {

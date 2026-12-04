@@ -30,3 +30,12 @@ export const getUtilizationSettings = async () =>
 
 export const saveUtilizationSettings = async (settings) =>
   (await api.put("/trip-maintenance/utilization-settings", settings)).data;
+
+// Fleet Management -> Fuel Consumption: km/L per vehicle type and per
+// vehicle, by week or month (app/services/fuel_consumption.py).
+export const getFuelConsumption = async ({ dateFrom, dateTo, group }) =>
+  (
+    await api.get("/trip-maintenance/fuel-consumption", {
+      params: { date_from: dateFrom, date_to: dateTo, group },
+    })
+  ).data;

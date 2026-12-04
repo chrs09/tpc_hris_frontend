@@ -212,6 +212,12 @@ export const MODULE_GROUPS = [
         path: "/dashboard/admin/trip-maintenance?tab=maintenance",
       },
       {
+        // km/L per vehicle type and per vehicle (week / month).
+        key: "fuel_consumption",
+        label: "Fuel Consumption",
+        path: "/dashboard/admin/fuel-consumption",
+      },
+      {
         // Base days per month for Truck Utilization.
         key: "utilization_settings",
         label: "Utilization Settings",
