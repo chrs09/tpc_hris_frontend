@@ -486,8 +486,8 @@ export function EditStepTimesModal({ trip, onClose, onSaved }) {
           <p className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-fg-muted">
             {dayMoved && (
               <>
-                <b>Checked out moves to another day</b>, so the trip&apos;s pay moves with it. The driver and helpers
-                need attendance on that day.{" "}
+                <b>Checked out moves to another day</b>, so the trip&apos;s pay moves with it. Per-trip drivers and
+                helpers get that day&apos;s attendance from the trip once it&apos;s approved.{" "}
               </>
             )}
             A pay run that&apos;s already generated keeps its saved figures. After this, open that cutoff in Payroll
