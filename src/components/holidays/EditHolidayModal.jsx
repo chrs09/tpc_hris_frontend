@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { updateHoliday } from "../../api/holidays";
-import SearchSelect from "../SearchSelect";
+import SearchSelect from "../SearchSelect";
 import DateInput from "../ui/datePicker/DateInput";
 
 const holidayTypeOptions = [

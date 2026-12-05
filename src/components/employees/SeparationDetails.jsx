@@ -8,7 +8,7 @@ import {
   uploadSeparationDocument,
 } from "../../api/employee";
 import { usePageCanEdit } from "../../hooks/usePageCanEdit";
-import { confirmDialog } from "../ui/dialog/dialogService";
+import { confirmDialog } from "../ui/dialog/dialogService";
 import DateInput from "../ui/datePicker/DateInput";
 
 // 201 -> Inactive Employee Details: date clearance completed and the

@@ -8,7 +8,7 @@ import {
   getVehicleUnits,
   getRateProfiles,
 } from "../../api/adminTripManagement/tripMaintenance";
-import ShipmentTable from "../../components/coordinator/ShipmentTable";
+import ShipmentTable from "../../components/coordinator/ShipmentTable";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 const emptyRow = () => ({

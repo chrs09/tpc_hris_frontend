@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import toast from "react-hot-toast";
-import { fileLeaveRequest } from "../../api/leave";
+import { fileLeaveRequest } from "../../api/leave";
 import DateInput from "../ui/datePicker/DateInput";
 
 const getErrorMessage = (error) =>

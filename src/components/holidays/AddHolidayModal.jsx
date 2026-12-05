@@ -1,7 +1,7 @@
 // AddHolidayModal.jsx
 import { useState } from "react";
 import { createHoliday } from "../../api/holidays";
-import SearchSelect from "../SearchSelect";
+import SearchSelect from "../SearchSelect";
 import DateInput from "../ui/datePicker/DateInput";
 
 const holidayTypeOptions = [

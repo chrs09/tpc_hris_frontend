@@ -12,7 +12,7 @@ import {
   getTripRateRules,
   updateTripRateRule,
 } from "../../api/adminTripManagement/tripRateRules";
-import { matchesSearch } from "../../utils/search";
+import { matchesSearch } from "../../utils/search";
 import DateInput from "../ui/datePicker/DateInput";
 
 // Driver / helper rates that depend on the trip itself: category, truck

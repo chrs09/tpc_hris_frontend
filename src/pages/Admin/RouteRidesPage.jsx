@@ -14,7 +14,7 @@ import {
   editRouteRide,
   getRouteRides,
   removeRouteRide,
-} from "../../api/adminTripManagement/routeRides";
+} from "../../api/adminTripManagement/routeRides";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 const peso = (n) =>

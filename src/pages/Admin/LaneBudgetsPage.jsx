@@ -14,7 +14,7 @@ import {
   saveLaneBudgetTolerance,
   searchLaneStores,
   updateLaneBudget,
-} from "../../api/adminTripManagement/laneBudgets";
+} from "../../api/adminTripManagement/laneBudgets";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Trip Management -> Lane Budgets: the usual trip budget per lane (e.g.

@@ -18,7 +18,7 @@ import {
   bypassCheckOut,
   bypassCheckin,
   bypassAssignStopStore,
-} from "../../api/tripBypass";
+} from "../../api/tripBypass";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 const getErrorMessage = (error) =>

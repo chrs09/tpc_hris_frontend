@@ -20,7 +20,7 @@ import {
   getIncentiveRuns,
   transitionIncentiveRun,
   updateIncentiveRun,
-} from "../../api/payroll/incentiveRuns";
+} from "../../api/payroll/incentiveRuns";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Incentive Runs: incentives paid out apart from payroll. A run computes

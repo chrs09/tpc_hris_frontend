@@ -22,7 +22,7 @@ import { usePageCanEdit } from "../../hooks/usePageCanEdit";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
 import { matchesSearch } from "../../utils/search";
 import { TABLE_HEAD, TABLE_ROW } from "../../components/ui/table/tableStyles";
-import Pill from "../../components/ui/statusPill/StatusPill";
+import Pill from "../../components/ui/statusPill/StatusPill";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 const getErrorMessage = (error) =>

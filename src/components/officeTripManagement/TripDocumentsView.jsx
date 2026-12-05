@@ -13,7 +13,7 @@ import usePagination from "../../hooks/usePagination";
 import { downloadBlockedReason } from "../../utils/downloadLimit";
 import { exportTripDocumentsExcel } from "../../utils/trips/tripDocumentsExcel";
 import { Link } from "react-router-dom";
-import { tripStage } from "../../utils/trips/tripStage";
+import { tripStage } from "../../utils/trips/tripStage";
 import DateInput from "../ui/datePicker/DateInput";
 
 const STAGE_TONE = {

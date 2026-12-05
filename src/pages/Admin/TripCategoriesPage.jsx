@@ -24,7 +24,7 @@ import {
   createTripRateRule,
   deleteTripRateRule,
 } from "../../api/adminTripManagement/tripRateRules";
-import DriverRatesPanel from "../../components/tripMaintenance/DriverRatesPanel";
+import DriverRatesPanel from "../../components/tripMaintenance/DriverRatesPanel";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 const RATE_KEYS = [

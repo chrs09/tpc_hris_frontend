@@ -6,7 +6,7 @@ import { getScheduleTemplates } from "../../api/scheduleTemplates";
 import EmployeeForm from "./EmployeeForm";
 import WorkHistory from "./WorkHistory";
 import { confirmDialog } from "../ui/dialog/dialogService";
-import SearchSelect from "../SearchSelect";
+import SearchSelect from "../SearchSelect";
 import DateInput from "../ui/datePicker/DateInput";
 
 const INACTIVE_REASON_OPTIONS = [

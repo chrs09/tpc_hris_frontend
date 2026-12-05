@@ -10,7 +10,7 @@ import { notSunday, periodsFromRule } from "../../utils/payroll/cutoffRules";
 import { payrollStatusLabel } from "../../utils/payroll/payrollStatus";
 import { matchesSearch } from "../../utils/search";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
-import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
+import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 const peso = (value) =>

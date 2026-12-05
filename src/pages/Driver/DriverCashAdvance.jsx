@@ -14,7 +14,7 @@ import {
   getDeductionOptions,
   getPurposes,
   getTerms,
-} from "../../api/cashAdvanceSettings";
+} from "../../api/cashAdvanceSettings";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 const STATUS_STYLES = {

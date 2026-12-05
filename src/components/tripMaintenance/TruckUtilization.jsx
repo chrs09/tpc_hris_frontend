@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getTruckUtilization } from "../../api/adminTripManagement/fleet";
-import UnitStatusBadge from "./UnitStatusBadge";
+import UnitStatusBadge from "./UnitStatusBadge";
 import DateInput from "../ui/datePicker/DateInput";
 
 // Fleet Management -> Truck Utilization: per truck for a period -- trips,

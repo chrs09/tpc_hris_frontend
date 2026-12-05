@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import api from "../../api/services/api";
 import SearchInput from "../ui/searchInput/SearchInput";
-import { matchesSearch } from "../../utils/search";
+import { matchesSearch } from "../../utils/search";
 import DateInput from "../ui/datePicker/DateInput";
 
 // Delivery Summary -> Daily Summary: every trip dispatched on one day
