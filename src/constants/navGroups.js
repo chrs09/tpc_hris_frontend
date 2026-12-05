@@ -443,6 +443,20 @@ export function getNavGroups(role) {
           moduleKey: "finance.finance_expenses",
         },
         {
+          // Charged to (trip / truck / stock item / cost center), cost
+          // center, who can use it, receipt required.
+          label: "Expense Categories",
+          path: "/dashboard/finance/expense-categories",
+          roles: ["superadmin"],
+          moduleKey: "finance.expense_categories",
+        },
+        {
+          label: "Cost Centers",
+          path: "/dashboard/finance/cost-centers",
+          roles: ["superadmin"],
+          moduleKey: "finance.cost_centers",
+        },
+        {
           // Banks offered on the employee 201 form (Bank Type).
           label: "Bank Master",
           path: "/dashboard/finance/banks",

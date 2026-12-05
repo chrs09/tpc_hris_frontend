@@ -54,6 +54,8 @@ import FinanceTrips from "../Finance/FinanceTrips";
 import OfficeTripReview from "../Office/OfficeTripReview";
 import FinanceExpenses from "../Finance/FinanceExpenses";
 import BankMaster from "../Finance/BankMaster";
+import ExpenseCategories from "../Finance/ExpenseCategories";
+import CostCenters from "../Finance/CostCenters";
 import LoanAmortization from "../Finance/LoanAmortization";
 import CashAdvanceCorrections from "../Finance/CashAdvanceCorrections";
 import SettingsPage from "../Admin/SettingsPage";
@@ -218,6 +220,8 @@ const Dashboard = () => {
           <Route path="finance/trips" element={<FinanceTrips />} />
           <Route path="finance/expenses" element={<FinanceExpenses />} />
           <Route path="finance/banks" element={<BankMaster />} />
+          <Route path="finance/expense-categories" element={<ExpenseCategories />} />
+          <Route path="finance/cost-centers" element={<CostCenters />} />
           <Route path="finance/loans" element={<LoanAmortization />} />
           <Route path="finance/ca-corrections" element={<CashAdvanceCorrections />} />
           {/* DRIVER */}

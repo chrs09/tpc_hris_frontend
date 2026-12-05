@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { getTicketCategories, saveTicketCategory } from "../../api/tickets";
 import SearchSelect from "../SearchSelect";
 import StatusPill from "../ui/statusPill/StatusPill";
+import Switch from "../ui/switch/Switch";
 import { TABLE_HEAD, TABLE_ROW, TABLE_WRAP } from "../ui/table/tableStyles";
 
 const EMPTY = {
@@ -27,29 +28,6 @@ const payloadOf = (c) => ({
   is_active: !!c.is_active,
   sort_order: c.sort_order ?? 0,
 });
-
-// An on/off switch that saves straight away.
-function Switch({ checked, onChange, disabled, label }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-50 ${
-        checked ? "bg-primary" : "bg-surface-active"
-      }`}
-    >
-      <span
-        className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-          checked ? "translate-x-4.5" : "translate-x-0.5"
-        }`}
-      />
-    </button>
-  );
-}
 
 // Settings -> Tickets (also the Categories window on the Tickets page).
 // Categories decide which Org Chart team gets a new ticket; public ones are

@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
+import { chargedToLabel, getExpenseCategories } from "../../api/expenseSetup";
 
 import { extractFinanceExpenseReceipt } from "../../api/financeExpenses";
 
@@ -76,8 +78,6 @@ const units = [
   "Job",
   "Other",
 ];
-
-const categories = ["Others", "Supplies", "Auto parts", "Legal", "Tires"];
 
 const accounts = ["CST", "Tytan"];
 
@@ -325,6 +325,19 @@ export default function ExpenseDrawer({
   // Suppliers list (Trip Management -> Suppliers): pick one for the
   // Supplier field and see its type, category, TIN and VAT status.
   const [supplierList, setSupplierList] = useState([]);
+  // Categories from Finance -> Expense Categories (only the ones this
+  // person may use): charged to, cost center, receipt required.
+  const [categoryList, setCategoryList] = useState([]);
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    getExpenseCategories()
+      .then((data) => !cancelled && setCategoryList(data.items || []))
+      .catch(() => !cancelled && setCategoryList([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
@@ -690,6 +703,14 @@ export default function ExpenseDrawer({
 
   // Receipt text for the field dropdowns: each line, plus the number-like
   // pieces inside lines (e.g. "0228227" out of "INVOICE No. 0228227").
+  // The Category choices; an older expense keeps its category even if it's
+  // hidden now or not one this person may use.
+  const categories = useMemo(() => {
+    const names = categoryList.map((c) => c.name);
+    return form.category && !names.includes(form.category) ? [...names, form.category] : names;
+  }, [categoryList, form.category]);
+  const pickedCategory = categoryList.find((c) => c.name === form.category) || null;
+
   const receiptText = useMemo(() => {
     const lines = (ocrLines.length > 0 ? ocrLines : ocrText.split("\n"))
       .map((l) => l.trim())
@@ -708,6 +729,11 @@ export default function ExpenseDrawer({
    * Save expense.
    */
   const save = () => {
+    // New expenses only, so older ones can still be received / paid.
+    if (!expense?.id && pickedCategory?.requires_receipt && !form.receiptImage) {
+      toast.error(`${pickedCategory.name} needs a receipt. Take the receipt photo first.`);
+      return;
+    }
     const amount = Number.isFinite(calculatedAmount)
       ? calculatedAmount
       : 0;
@@ -1227,13 +1253,22 @@ export default function ExpenseDrawer({
               onChange={(value) => update("additionalDetails", value)}
             />
 
-            <SelectField
-              label="Category"
-              disabled={detailsRO}
-              value={form.category}
-              options={categories}
-              onChange={(value) => update("category", value)}
-            />
+            <div className="flex flex-col gap-1.5">
+              <SelectField
+                label="Category"
+                disabled={detailsRO}
+                value={form.category}
+                options={categories}
+                onChange={(value) => update("category", value)}
+              />
+              {pickedCategory && (
+                <p className="text-xs text-fg-subtle">
+                  Charged to {chargedToLabel(pickedCategory.charged_to).toLowerCase()}
+                  {pickedCategory.cost_center_name ? ` (${pickedCategory.cost_center_name})` : ""}
+                  {pickedCategory.requires_receipt ? ". Receipt required." : ". Receipt optional."}
+                </p>
+              )}
+            </div>
 
             <SelectField
               label="Account"

@@ -258,6 +258,18 @@ export const MODULE_GROUPS = [
         ],
       },
       {
+        // Expense categories: charged to, cost center, who can use it,
+        // receipt required (app/api/finance/expense_setup.py).
+        key: "expense_categories",
+        label: "Expense Categories",
+        path: "/dashboard/finance/expense-categories",
+      },
+      {
+        key: "cost_centers",
+        label: "Cost Centers",
+        path: "/dashboard/finance/cost-centers",
+      },
+      {
         key: "cash_advance",
         label: "Cash Advances",
         path: "/dashboard/approvals?tab=cash_advance",
