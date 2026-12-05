@@ -20,7 +20,8 @@ import {
   getIncentiveRuns,
   transitionIncentiveRun,
   updateIncentiveRun,
-} from "../../api/payroll/incentiveRuns";
+} from "../../api/payroll/incentiveRuns";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Incentive Runs: incentives paid out apart from payroll. A run computes
 // Incentive Policies programs for a period with their rules frozen, goes
@@ -237,10 +238,9 @@ function RunForm({ run, onClose, onSaved }) {
             {form.release_method === "payroll" && (
               <label className="block text-xs font-medium text-fg-muted">
                 Pay with the payroll covering
-                <input
-                  type="date"
+                <DateInput
                   value={form.payroll_date}
-                  onChange={(e) => setForm({ ...form, payroll_date: e.target.value })}
+                  onChange={(value) => setForm({ ...form, payroll_date: value })}
                   className={inputClass}
                 />
               </label>

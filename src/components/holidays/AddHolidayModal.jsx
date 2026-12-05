@@ -1,7 +1,8 @@
 // AddHolidayModal.jsx
 import { useState } from "react";
 import { createHoliday } from "../../api/holidays";
-import SearchSelect from "../SearchSelect";
+import SearchSelect from "../SearchSelect";
+import DateInput from "../ui/datePicker/DateInput";
 
 const holidayTypeOptions = [
   { value: "regular", label: "Regular Holiday" },
@@ -81,13 +82,10 @@ export default function AddHolidayModal({ onClose, onSaved }) {
 
           <div>
             <label className={labelClass}>Date</label>
-            <input
+            <DateInput
               required
-              type="date"
               value={form.holiday_date}
-              onChange={(e) =>
-                setForm({ ...form, holiday_date: e.target.value })
-              }
+              onChange={(value) => setForm({ ...form, holiday_date: value })}
               className={inputClass}
             />
           </div>

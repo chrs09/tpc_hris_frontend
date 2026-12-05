@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { updateHoliday } from "../../api/holidays";
-import SearchSelect from "../SearchSelect";
+import SearchSelect from "../SearchSelect";
+import DateInput from "../ui/datePicker/DateInput";
 
 const holidayTypeOptions = [
   { value: "regular", label: "Regular Holiday" },
@@ -120,16 +121,13 @@ export default function EditHolidayModal({
               Date
             </label>
 
-            <input
+            <DateInput
               required
-              type="date"
               value={form.holiday_date}
-              onChange={(e) =>
-                setForm({
+              onChange={(value) => setForm({
                   ...form,
-                  holiday_date: e.target.value,
-                })
-              }
+                  holiday_date: value,
+                })}
               className={inputClass}
             />
           </div>

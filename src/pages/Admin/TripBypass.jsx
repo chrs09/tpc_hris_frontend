@@ -18,7 +18,8 @@ import {
   bypassCheckOut,
   bypassCheckin,
   bypassAssignStopStore,
-} from "../../api/tripBypass";
+} from "../../api/tripBypass";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const getErrorMessage = (error) =>
   error.response?.data?.detail || error.message || "Something went wrong.";
@@ -731,11 +732,11 @@ const TimeField = ({ value, onChange }) => (
     <label className="mb-1 block text-xs font-medium text-fg-subtle">
       Actual date &amp; time (optional)
     </label>
-    <input
-      type="datetime-local"
+    <DateInput
+      mode="datetime"
       className={inputStyles}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(value) => onChange(value)}
     />
     <p className="mt-1 text-xs text-fg-subtle">
       Leave blank to record this as happening now. Fill it in when

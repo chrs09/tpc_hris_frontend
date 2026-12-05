@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import api from "../../api/services/api";
 import SearchInput from "../ui/searchInput/SearchInput";
-import { matchesSearch } from "../../utils/search";
+import { matchesSearch } from "../../utils/search";
+import DateInput from "../ui/datePicker/DateInput";
 
 // Delivery Summary -> Daily Summary: every trip dispatched on one day
 // (backend: GET /admin/delivery-summary/daily), with Type of Truck and
@@ -100,11 +101,10 @@ export default function DailySummary() {
             >
               <ChevronLeft size={16} />
             </button>
-            <input
-              type="date"
+            <DateInput
               value={day}
               max={today}
-              onChange={(e) => goTo(e.target.value)}
+              onChange={(value) => goTo(value)}
               className={selectStyles}
             />
             <button

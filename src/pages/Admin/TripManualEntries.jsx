@@ -22,6 +22,7 @@ import {
   rejectManualEntry,
   getManualEntryOptions,
 } from "../../api/tripManualEntries";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Start point order: hubs, then suppliers, then customers.
 const kindRank = (s) => (s.is_hub ? 0 : s.is_supplier ? 1 : 2);
@@ -472,19 +473,19 @@ export default function TripManualEntries() {
             <Section title="When">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <Field label="Start -- Checkout (date & time)">
-                  <input
-                    type="datetime-local"
+                  <DateInput
+                    mode="datetime"
                     className={inputStyles}
                     value={form.startTime}
-                    onChange={(e) => setField("startTime", e.target.value)}
+                    onChange={(value) => setField("startTime", value)}
                   />
                 </Field>
                 <Field label="End -- Checkin back at hub (date & time)">
-                  <input
-                    type="datetime-local"
+                  <DateInput
+                    mode="datetime"
                     className={inputStyles}
                     value={form.endTime}
-                    onChange={(e) => setField("endTime", e.target.value)}
+                    onChange={(value) => setField("endTime", value)}
                   />
                 </Field>
               </div>

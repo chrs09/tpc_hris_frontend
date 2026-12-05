@@ -14,7 +14,8 @@ import {
   editRouteRide,
   getRouteRides,
   removeRouteRide,
-} from "../../api/adminTripManagement/routeRides";
+} from "../../api/adminTripManagement/routeRides";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const peso = (n) =>
   `₱${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -220,11 +221,11 @@ export default function RouteRidesPage() {
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs text-fg-muted">
           From
-          <input type="date" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} className={`${input} mt-1 w-40`} />
+          <DateInput value={start} max={end || undefined} onChange={(value) => setStart(value)} className={`${input} mt-1 w-40`} />
         </label>
         <label className="text-xs text-fg-muted">
           To
-          <input type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} className={`${input} mt-1 w-40`} />
+          <DateInput value={end} min={start || undefined} onChange={(value) => setEnd(value)} className={`${input} mt-1 w-40`} />
         </label>
         <SearchInput value={search} onChange={setSearch} placeholder="Search driver, trip, shipment..." />
         <p className="ml-auto text-sm text-fg-muted">
@@ -385,7 +386,7 @@ export default function RouteRidesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <label className="block text-xs font-medium text-fg-muted">
                   Date *
-                  <input type="date" max={todayPH()} value={form.ride_date} onChange={(e) => setForm({ ...form, ride_date: e.target.value })} className={`${input} mt-1`} />
+                  <DateInput max={todayPH()} value={form.ride_date} onChange={(value) => setForm({ ...form, ride_date: value })} className={`${input} mt-1`} />
                 </label>
                 <label className="block text-xs font-medium text-fg-muted">
                   How many *

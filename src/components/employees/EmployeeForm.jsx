@@ -11,6 +11,7 @@ import {
   schoolYearFromOptions,
   schoolYearOptions,
 } from "../../utils/onboarding/constants";
+import DateInput from "../ui/datePicker/DateInput";
 
 const getFileUrl = (filePath) => {
   if (!filePath) return "";
@@ -1196,6 +1197,12 @@ function EditableArrayField({
             }
             placeholder={`Select ${label}`}
           />
+        ) : type === "date" ? (
+          <DateInput
+            value={value || ""}
+            onChange={(v) => onChange(v)}
+            className="w-full border-b border-border focus:border-fg focus:outline-none py-2 bg-transparent text-fg"
+          />
         ) : (
           <input
             type={type}
@@ -1343,6 +1350,14 @@ function EditableField({
               );
             }}
             placeholder={`Select ${label}`}
+          />
+        ) : type === "date" ? (
+          <DateInput
+            value={value || ""}
+            onChange={(v) => onChange(field, v)}
+            className={`w-full border-b focus:outline-none py-2 bg-transparent text-fg ${
+              error ? "border-danger" : "border-border"
+            }`}
           />
         ) : (
           <input
@@ -1514,10 +1529,9 @@ function FilePreview({
               Has expiry
             </label>
             {expiry.has_expiry && (
-              <input
-                type="date"
+              <DateInput
                 value={expiry.expiry_date || ""}
-                onChange={(e) => setExpiry({ expiry_date: e.target.value || null })}
+                onChange={(value) => setExpiry({ expiry_date: value || null })}
                 className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg"
                 aria-label={`${label} expiry date`}
               />

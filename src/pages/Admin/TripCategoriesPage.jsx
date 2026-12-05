@@ -24,7 +24,8 @@ import {
   createTripRateRule,
   deleteTripRateRule,
 } from "../../api/adminTripManagement/tripRateRules";
-import DriverRatesPanel from "../../components/tripMaintenance/DriverRatesPanel";
+import DriverRatesPanel from "../../components/tripMaintenance/DriverRatesPanel";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const RATE_KEYS = [
   ["driver_first_trip_rate", "Driver 1st"],
@@ -903,10 +904,9 @@ export default function TripCategoriesPage() {
                   <span className="mb-1 block text-xs font-medium text-fg-muted">
                     Effective date
                   </span>
-                  <input
-                    type="date"
+                  <DateInput
                     value={effectiveFrom}
-                    onChange={(e) => setEffectiveFrom(e.target.value)}
+                    onChange={(value) => setEffectiveFrom(value)}
                     className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-fg"
                   />
                 </label>
@@ -1042,11 +1042,10 @@ export default function TripCategoriesPage() {
                         <span className="text-danger">*</span>
                       )}
                     </span>
-                    <input
+                    <DateInput
                       id="rate-effective-from"
-                      type="date"
                       value={effectiveFrom}
-                      onChange={(e) => setEffectiveFrom(e.target.value)}
+                      onChange={(value) => setEffectiveFrom(value)}
                       className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-fg"
                     />
                   </label>

@@ -18,6 +18,7 @@ import {
   requestTripCorrection,
   searchCorrectableTrips,
 } from "../../api/tripCorrections";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Trip Management -> Correction Requests / Correction History.
 // Coordinators / operations request a change to a finished trip; Finance
@@ -448,10 +449,10 @@ function NewCorrectionModal({ onClose, onSaved }) {
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Start (checkout)" htmlFor="corr-start">
-                  <input id="corr-start" type="datetime-local" value={form.start_time || ""} onChange={(e) => set("start_time", e.target.value)} className={inputStyles} />
+                  <DateInput mode="datetime" id="corr-start" value={form.start_time || ""} onChange={(value) => set("start_time", value)} className={inputStyles} />
                 </Field>
                 <Field label="End (check-in)" htmlFor="corr-end">
-                  <input id="corr-end" type="datetime-local" value={form.end_time || ""} onChange={(e) => set("end_time", e.target.value)} className={inputStyles} />
+                  <DateInput mode="datetime" id="corr-end" value={form.end_time || ""} onChange={(value) => set("end_time", value)} className={inputStyles} />
                 </Field>
                 <Field label="Shipment numbers (comma-separated)" htmlFor="corr-shipments">
                   <input id="corr-shipments" value={form.shipment_text} onChange={(e) => set("shipment_text", e.target.value)} className={inputStyles} />

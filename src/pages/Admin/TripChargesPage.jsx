@@ -17,6 +17,7 @@ import {
   updateTripCharge,
 } from "../../api/tripCharges";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const EDIT_ROLES = ["coordinator_admin", "office_admin"];
 
@@ -428,11 +429,10 @@ function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) 
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={isShortage ? "Shortage date" : "Accident date"}>
-            <input
-              type="date"
+            <DateInput
               className={inputStyles}
               value={form.incident_date}
-              onChange={(e) => set("incident_date", e.target.value)}
+              onChange={(value) => set("incident_date", value)}
             />
           </Field>
           {isShortage && (
@@ -457,11 +457,10 @@ function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) 
                 />
               </Field>
               <Field label="Date reported">
-                <input
-                  type="date"
+                <DateInput
                   className={inputStyles}
                   value={form.report_date}
-                  onChange={(e) => set("report_date", e.target.value)}
+                  onChange={(value) => set("report_date", value)}
                 />
               </Field>
             </div>

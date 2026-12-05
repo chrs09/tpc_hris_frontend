@@ -16,6 +16,7 @@ import { parseReceiptText } from "../../utils/expenseReceiptParser";
 import SearchSelect from "../SearchSelect";
 import ReceiptCameraModal from "./ReceiptCameraModal";
 import { getSuppliers } from "../../api/adminTripManagement/tripMaintenance";
+import DateInput from "../ui/datePicker/DateInput";
 
 const emptyExpense = {
   expenseNumber: "",
@@ -205,6 +206,14 @@ function Field({
         </span>
 
         <span className="relative">
+          {type === "date" ? (
+            <DateInput
+              value={value ?? ""}
+              disabled={disabled}
+              onChange={(v) => onChange(v)}
+              className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-fg-muted outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface-hover"
+            />
+          ) : (
           <input
             type={type}
             value={value ?? ""}
@@ -220,6 +229,7 @@ function Field({
             autoComplete="off"
             className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-fg-muted outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface-hover"
           />
+          )}
           {dropdown && open && (
             <ReceiptDropdown
               label={label}

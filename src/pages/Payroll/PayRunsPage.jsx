@@ -10,7 +10,8 @@ import { notSunday, periodsFromRule } from "../../utils/payroll/cutoffRules";
 import { payrollStatusLabel } from "../../utils/payroll/payrollStatus";
 import { matchesSearch } from "../../utils/search";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
-import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
+import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const peso = (value) =>
   `₱${Number(value || 0).toLocaleString("en-PH", {
@@ -254,13 +255,12 @@ export default function PayRunsPage() {
             </label>
             <label className="block text-xs font-medium text-fg-subtle" htmlFor="payrun-paydate">
               Pay date
-              <input
+              <DateInput
                 id="payrun-paydate"
-                type="date"
                 value={form.payDate}
-                onChange={(e) => {
-                  const value = shiftOffSunday(e.target.value);
-                  if (value !== e.target.value) toast("Sunday moved to the Saturday before.");
+                onChange={(picked) => {
+                  const value = shiftOffSunday(picked);
+                  if (value !== picked) toast("Sunday moved to the Saturday before.");
                   setForm((prev) => ({ ...prev, payDate: value }));
                 }}
                 disabled={!form.cutoff}

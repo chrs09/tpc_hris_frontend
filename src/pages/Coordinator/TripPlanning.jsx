@@ -8,7 +8,8 @@ import {
   getVehicleUnits,
   getRateProfiles,
 } from "../../api/adminTripManagement/tripMaintenance";
-import ShipmentTable from "../../components/coordinator/ShipmentTable";
+import ShipmentTable from "../../components/coordinator/ShipmentTable";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const emptyRow = () => ({
   id: null,
@@ -274,10 +275,10 @@ export default function ShipmentPlanning() {
                 <path d="M8 2v4" />
                 <path d="M3 10h18" />
               </svg>
-              <input
-                type="date"
+              <DateInput
                 value={planDate}
-                onChange={(e) => setPlanDate(e.target.value)}
+                onChange={(value) => setPlanDate(value)}
+                showIcon={false}
                 className="bg-transparent text-sm text-fg focus:outline-none"
               />
             </label>

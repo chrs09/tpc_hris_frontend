@@ -5,6 +5,7 @@ import { CalendarClock, Plus, X } from "lucide-react";
 import { cancelJobChange, getJobHistory, recordJobChange } from "../../api/employee";
 import { employeeRoles } from "../../constants/employeeRole";
 import { confirmDialog } from "../ui/dialog/dialogService";
+import DateInput from "../ui/datePicker/DateInput";
 
 // 201 -> Work History: the employee's department, position, pay type and
 // rates over time. "Record a change" takes an effective date and a reason;
@@ -88,7 +89,12 @@ function ChangeForm({ current, scheduleTemplates, showRates, onCancel, onSave, s
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="text-sm text-fg-muted">
           Effective date
-          <input id="job-effective" type="date" value={form.effective_date} onChange={set("effective_date")} className={inputClass} />
+          <DateInput
+            id="job-effective"
+            value={form.effective_date}
+            onChange={(v) => setForm((f) => ({ ...f, effective_date: v }))}
+            className={inputClass}
+          />
         </label>
         <label className="text-sm text-fg-muted">
           Department

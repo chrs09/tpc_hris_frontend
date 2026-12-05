@@ -16,6 +16,7 @@ import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import StatusPill from "../../components/ui/statusPill/StatusPill";
 import { TABLE_HEAD, TABLE_ROW, TABLE_WRAP } from "../../components/ui/table/tableStyles";
 import { matchesSearch } from "../../utils/search";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const errorText = (error) =>
   error.response?.data?.detail || error.message || "Something went wrong.";
@@ -118,7 +119,7 @@ function IssueForm({ item, vehicles, saving, onIssue, onCancel }) {
       </div>
       <label className="block">
         <span className="mb-1.5 block text-xs font-medium text-fg-subtle">Date issued</span>
-        <input type="date" max={today()} value={issuedOn} onChange={(e) => setIssuedOn(e.target.value)} className={inputClass} />
+        <DateInput max={today()} value={issuedOn} onChange={(value) => setIssuedOn(value)} className={inputClass} />
       </label>
       <label className="block">
         <span className="mb-1.5 block text-xs font-medium text-fg-subtle">Notes (optional)</span>

@@ -19,6 +19,7 @@ import {
   updateIncentiveProgram,
 } from "../../api/payroll/incentivePrograms";
 import { LongDistanceStoreCheck, LongDistanceTripCheck } from "../../components/payroll/LongDistanceChecks";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Incentive Policies: the incentive programs (rules + amounts) for each
 // period -- trip tiers, daily cash, long distance, complete attendance.
@@ -658,10 +659,9 @@ function ProgramForm({ program, ruleTypes, hubs, onClose, onSaved }) {
               />
             </div>
             <Field label="Release date (optional)">
-              <input
-                type="date"
+              <DateInput
                 value={form.release_date}
-                onChange={(e) => setForm({ ...form, release_date: e.target.value })}
+                onChange={(value) => setForm({ ...form, release_date: value })}
                 className={inputClass}
               />
             </Field>
@@ -757,10 +757,9 @@ function CopyForm({ program, onClose, onSaved }) {
           />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Release date">
-              <input
-                type="date"
+              <DateInput
                 value={form.release_date}
-                onChange={(e) => setForm({ ...form, release_date: e.target.value })}
+                onChange={(value) => setForm({ ...form, release_date: value })}
                 className={inputClass}
               />
             </Field>

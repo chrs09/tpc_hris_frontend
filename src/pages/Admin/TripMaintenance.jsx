@@ -53,6 +53,7 @@ import { toast } from "react-hot-toast";
 import { usePageCanEdit } from "../../hooks/usePageCanEdit";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
 import { matchesSearch, urlQuery } from "../../utils/search";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Remembers the user's Cards/List preference for the Vehicle List tab
 // across visits -- purely a per-browser UI convenience, not synced.
@@ -261,15 +262,12 @@ const DocumentFormSection = ({
             <label className="block text-sm font-medium mb-1 text-fg">
               Expiration Date
             </label>
-            <input
-              type="date"
+            <DateInput
               value={vehicleForm[expirationField]}
-              onChange={(e) =>
-                setVehicleForm({
+              onChange={(value) => setVehicleForm({
                   ...vehicleForm,
-                  [expirationField]: e.target.value,
-                })
-              }
+                  [expirationField]: value,
+                })}
               className="w-full border border-border rounded-lg px-3 py-2 bg-surface text-fg"
             />
           </div>
@@ -1661,15 +1659,12 @@ export default function TripMaintenance() {
               <label className="block text-sm font-medium mb-1 text-fg">
                 Service Date
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={maintenanceForm.service_date}
-                onChange={(e) =>
-                  setMaintenanceForm({
+                onChange={(value) => setMaintenanceForm({
                     ...maintenanceForm,
-                    service_date: e.target.value,
-                  })
-                }
+                    service_date: value,
+                  })}
                 className="w-full border border-border rounded-lg px-3 py-2 bg-surface text-fg"
               />
             </div>
@@ -1678,15 +1673,12 @@ export default function TripMaintenance() {
               <label className="block text-sm font-medium mb-1 text-fg">
                 Next Due Date
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={maintenanceForm.next_due_date}
-                onChange={(e) =>
-                  setMaintenanceForm({
+                onChange={(value) => setMaintenanceForm({
                     ...maintenanceForm,
-                    next_due_date: e.target.value,
-                  })
-                }
+                    next_due_date: value,
+                  })}
                 className="w-full border border-border rounded-lg px-3 py-2 bg-surface text-fg"
               />
             </div>
@@ -1747,15 +1739,12 @@ export default function TripMaintenance() {
                   <label className="block text-xs text-fg-muted mb-1">
                     Expected back (shown to the coordinators)
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={maintenanceForm.expected_return_date}
-                    onChange={(e) =>
-                      setMaintenanceForm({
+                    onChange={(value) => setMaintenanceForm({
                         ...maintenanceForm,
-                        expected_return_date: e.target.value,
-                      })
-                    }
+                        expected_return_date: value,
+                      })}
                     className="w-full border border-border rounded-lg px-3 py-2 bg-surface text-fg"
                   />
                 </div>

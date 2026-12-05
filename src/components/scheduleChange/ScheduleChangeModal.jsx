@@ -1,6 +1,7 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { fileScheduleChange } from "../../api/scheduleChanges";
+import DateInput from "../ui/datePicker/DateInput";
 
 const inputClass =
   "w-full rounded-xl border border-border bg-background p-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30";
@@ -64,11 +65,10 @@ export default function ScheduleChangeModal({ onClose, onFiled }) {
         <div className="space-y-4">
           <div>
             <label className="mb-1 block text-sm font-medium text-fg-muted">Day</label>
-            <input
-              type="date"
+            <DateInput
               value={day}
               min={tomorrowPH()}
-              onChange={(e) => setDay(e.target.value)}
+              onChange={(value) => setDay(value)}
               className={inputClass}
               required
             />

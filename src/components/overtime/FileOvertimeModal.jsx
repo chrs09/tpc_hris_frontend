@@ -5,6 +5,7 @@ import {
   fileOvertime,
   getOvertimeFilingOptions,
 } from "../../api/overtimeRequests";
+import DateInput from "../ui/datePicker/DateInput";
 
 const getErrorMessage = (error) =>
   error.response?.data?.detail || error.message || "Something went wrong.";
@@ -93,8 +94,7 @@ export default function FileOvertimeModal({ onClose, onFiled }) {
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm font-medium text-fg-muted">
               Request date
-              <input
-                type="date"
+              <DateInput
                 value={today?.date || ""}
                 readOnly
                 className={`${inputStyles} cursor-not-allowed opacity-70`}
@@ -102,12 +102,11 @@ export default function FileOvertimeModal({ onClose, onFiled }) {
             </label>
             <label className="text-sm font-medium text-fg-muted">
               Overtime date
-              <input
-                type="date"
+              <DateInput
                 value={otDate}
                 min={cutoff?.start}
                 max={today?.date}
-                onChange={(e) => pickDate(e.target.value)}
+                onChange={(value) => pickDate(value)}
                 className={inputStyles}
               />
             </label>

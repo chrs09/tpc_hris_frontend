@@ -5,6 +5,7 @@ import SearchInput from "../ui/searchInput/SearchInput";
 import Pagination from "../ui/pagination/Pagination";
 import usePagination from "../../hooks/usePagination";
 import { matchesSearch } from "../../utils/search";
+import DateInput from "../ui/datePicker/DateInput";
 
 // Approvals -> Overtime -> History: overtime this person approved or
 // rejected (their own step, or the final say), with where each request
@@ -58,28 +59,26 @@ export default function OvertimeApprovalHistory() {
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs font-medium text-fg-muted">
           OT date from
-          <input
+          <DateInput
             id="ot-history-start"
-            type="date"
             value={start}
             max={end}
-            onChange={(e) => {
+            onChange={(value) => {
               setLoading(true);
-              setStart(e.target.value);
+              setStart(value);
             }}
             className="mt-1 block rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg"
           />
         </label>
         <label className="text-xs font-medium text-fg-muted">
           to
-          <input
+          <DateInput
             id="ot-history-end"
-            type="date"
             value={end}
             min={start}
-            onChange={(e) => {
+            onChange={(value) => {
               setLoading(true);
-              setEnd(e.target.value);
+              setEnd(value);
             }}
             className="mt-1 block rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg"
           />

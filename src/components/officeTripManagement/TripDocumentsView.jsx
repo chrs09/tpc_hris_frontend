@@ -13,7 +13,8 @@ import usePagination from "../../hooks/usePagination";
 import { downloadBlockedReason } from "../../utils/downloadLimit";
 import { exportTripDocumentsExcel } from "../../utils/trips/tripDocumentsExcel";
 import { Link } from "react-router-dom";
-import { tripStage } from "../../utils/trips/tripStage";
+import { tripStage } from "../../utils/trips/tripStage";
+import DateInput from "../ui/datePicker/DateInput";
 
 const STAGE_TONE = {
   info: "bg-primary/10 text-primary",
@@ -245,13 +246,12 @@ export default function TripDocumentsView() {
           <label htmlFor="docs-from" className="mb-1 block text-xs font-medium text-fg-subtle">
             Period from
           </label>
-          <input
+          <DateInput
             id="docs-from"
-            type="date"
             value={dateFrom}
             max={dateTo || undefined}
-            onChange={(e) => {
-              setDateFrom(e.target.value);
+            onChange={(value) => {
+              setDateFrom(value);
               setPage(1);
             }}
             className={inputStyles}
@@ -261,13 +261,12 @@ export default function TripDocumentsView() {
           <label htmlFor="docs-to" className="mb-1 block text-xs font-medium text-fg-subtle">
             Period to
           </label>
-          <input
+          <DateInput
             id="docs-to"
-            type="date"
             value={dateTo}
             min={dateFrom || undefined}
-            onChange={(e) => {
-              setDateTo(e.target.value);
+            onChange={(value) => {
+              setDateTo(value);
               setPage(1);
             }}
             className={inputStyles}

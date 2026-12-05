@@ -6,7 +6,8 @@ import { getScheduleTemplates } from "../../api/scheduleTemplates";
 import EmployeeForm from "./EmployeeForm";
 import WorkHistory from "./WorkHistory";
 import { confirmDialog } from "../ui/dialog/dialogService";
-import SearchSelect from "../SearchSelect";
+import SearchSelect from "../SearchSelect";
+import DateInput from "../ui/datePicker/DateInput";
 
 const INACTIVE_REASON_OPTIONS = [
   { value: "RESIGNED", label: "Resigned" },
@@ -407,12 +408,9 @@ export default function EmployeeDrawer({
                 <label className="mb-1 block text-sm text-fg">
                   Inactive Date <span className="text-danger">*</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={formData.inactive_date || ""}
-                  onChange={(e) =>
-                    handleChange("inactive_date", e.target.value)
-                  }
+                  onChange={(value) => handleChange("inactive_date", value)}
                   className="w-full border border-border rounded-lg px-3 py-2 bg-surface text-fg"
                 />
               </div>

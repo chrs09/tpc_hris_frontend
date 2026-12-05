@@ -6,6 +6,7 @@ import { TABLE_HEAD, TABLE_ROW, TABLE_WRAP } from "../../components/ui/table/tab
 import { getFuelConsumption } from "../../api/adminTripManagement/fleet";
 import { matchesSearch } from "../../utils/search";
 import { DivergingBars, LineChart, ShareBars } from "../../components/fleet/FuelCharts";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Categorical series colors (index.css), fixed order.
 const seriesColor = (i) => `var(--series-${(i % 6) + 1})`;
@@ -273,22 +274,20 @@ export default function FuelConsumption() {
         </div>
         <label className="text-xs text-fg-subtle">
           From
-          <input
-            type="date"
+          <DateInput
             value={range.from}
             max={range.to}
-            onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
+            onChange={(value) => setRange((r) => ({ ...r, from: value }))}
             className={`${inputCls} mt-1 block`}
           />
         </label>
         <label className="text-xs text-fg-subtle">
           To
-          <input
-            type="date"
+          <DateInput
             value={range.to}
             min={range.from}
             max={todayPH()}
-            onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
+            onChange={(value) => setRange((r) => ({ ...r, to: value }))}
             className={`${inputCls} mt-1 block`}
           />
         </label>

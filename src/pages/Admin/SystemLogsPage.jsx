@@ -4,6 +4,7 @@ import { getSystemLogs } from "../../api/systemLogs";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import SearchSelect from "../../components/SearchSelect";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 // System Logs (superadmin only): every change made through the portal or
 // the mobile app -- who did it, when, the URL, what was sent (passwords
@@ -237,21 +238,19 @@ export default function SystemLogsPage() {
         </div>
         <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           From
-          <input
+          <DateInput
             id="system-logs-from"
-            type="date"
             value={dateFrom}
-            onChange={(e) => resetPage(setDateFrom)(e.target.value)}
+            onChange={(value) => resetPage(setDateFrom)(value)}
             className="h-10 rounded-lg border border-border bg-surface px-2 text-sm text-fg"
           />
         </label>
         <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           To
-          <input
+          <DateInput
             id="system-logs-to"
-            type="date"
             value={dateTo}
-            onChange={(e) => resetPage(setDateTo)(e.target.value)}
+            onChange={(value) => resetPage(setDateTo)(value)}
             className="h-10 rounded-lg border border-border bg-surface px-2 text-sm text-fg"
           />
         </label>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { X } from "lucide-react";
 import { setVehicleUnitStatus } from "../../api/adminTripManagement/fleet";
+import DateInput from "../ui/datePicker/DateInput";
 
 // Fleet Management -> Vehicle List -> Set status. Assigned / In transit
 // come from the unit's trips, so only these are set by hand.
@@ -105,11 +106,10 @@ export default function FleetStatusModal({ unit, onClose, onSaved }) {
               <label htmlFor="fleet-until" className="mb-1 block text-xs font-medium text-fg-subtle">
                 Expected back in service (optional)
               </label>
-              <input
+              <DateInput
                 id="fleet-until"
-                type="date"
                 value={until}
-                onChange={(e) => setUntil(e.target.value)}
+                onChange={(value) => setUntil(value)}
                 className="w-full rounded-xl border border-border bg-background p-3 text-sm"
               />
             </div>

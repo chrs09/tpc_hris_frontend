@@ -1,6 +1,6 @@
 /* react-datepicker in the app's theme (light / dark via the CSS tokens). */
 .react-datepicker-popper {
-  z-index: 40;
+  z-index: 90;
 }
 
 .tytan-datepicker.react-datepicker {
@@ -69,4 +69,93 @@
 
 .react-datepicker-popper .react-datepicker__triangle {
   display: none;
+}
+
+/* DateInput: the field keeps the page's input classes; a w-full field
+   fills its column, others size to themselves. */
+.tytan-date-block,
+.tytan-date-block .react-datepicker__input-container {
+  display: block;
+  width: 100%;
+}
+
+.tytan-date-inline {
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* Calendar icon at the right edge of the field (grey reads on light and
+   dark backgrounds). */
+.tytan-date-input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a8f98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 1rem;
+  padding-right: 2.25rem !important;
+  cursor: pointer;
+}
+
+.tytan-date-input:disabled,
+.tytan-date-input[readonly] {
+  cursor: not-allowed;
+}
+
+/* Above drawers and modals. */
+#tytan-datepicker-portal .react-datepicker-popper,
+.react-datepicker__portal {
+  z-index: 90;
+}
+
+.react-datepicker__portal {
+  background-color: rgb(0 0 0 / 0.55);
+}
+
+.tytan-datepicker .react-datepicker__today-button {
+  background: var(--surface-hover);
+  border-top: 1px solid var(--border);
+  color: var(--primary);
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+
+.tytan-datepicker .react-datepicker__month-text {
+  color: var(--fg);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0;
+}
+
+.tytan-datepicker .react-datepicker__month-text:not(.react-datepicker__month-text--disabled):hover {
+  background: var(--surface-active);
+}
+
+.tytan-datepicker .react-datepicker__month-text--selected,
+.tytan-datepicker .react-datepicker__month-text--keyboard-selected {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.tytan-datepicker .react-datepicker__input-time-container {
+  margin: 0.25rem 0.75rem 0.75rem;
+  color: var(--fg-muted);
+}
+
+.tytan-datepicker input.react-datepicker-time__input {
+  background: var(--background);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.3rem 0.5rem;
+}
+
+/* Bigger tap targets in the phone sheet. */
+.react-datepicker__portal .tytan-datepicker .react-datepicker__day,
+.react-datepicker__portal .tytan-datepicker .react-datepicker__day-name {
+  width: 2.5rem;
+  line-height: 2.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tytan-datepicker * {
+    transition: none !important;
+  }
 }

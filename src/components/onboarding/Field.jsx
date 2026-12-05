@@ -1,4 +1,5 @@
 import SearchSelect from "../SearchSelect";
+import DateInput from "../ui/datePicker/DateInput";
 
 export default function Field({
   label,
@@ -54,6 +55,14 @@ export default function Field({
           className={`${baseClass} resize-none ${
             error ? errorClass : normalClass
           }`}
+        />
+      ) : type === "date" ? (
+        <DateInput
+          name={name}
+          value={value || ""}
+          onChange={(v) => onChange({ target: { name, value: v } })}
+          placeholder={placeholder || undefined}
+          className={`${baseClass} ${error ? errorClass : normalClass}`}
         />
       ) : (
         <input

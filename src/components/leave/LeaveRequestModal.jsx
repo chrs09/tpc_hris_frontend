@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import toast from "react-hot-toast";
-import { fileLeaveRequest } from "../../api/leave";
+import { fileLeaveRequest } from "../../api/leave";
+import DateInput from "../ui/datePicker/DateInput";
 
 const getErrorMessage = (error) =>
   error.response?.data?.detail || error.message || "Something went wrong.";
@@ -64,10 +65,9 @@ export default function LeaveRequestModal({ onClose, onFiled }) {
               <label className="mb-1 block text-sm font-medium text-fg-muted">
                 Start Date
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(value) => setStartDate(value)}
                 className="w-full rounded-xl border border-border bg-background p-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30"
                 required
               />
@@ -76,11 +76,10 @@ export default function LeaveRequestModal({ onClose, onFiled }) {
               <label className="mb-1 block text-sm font-medium text-fg-muted">
                 End Date
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={endDate}
                 min={startDate || undefined}
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={(value) => setEndDate(value)}
                 className="w-full rounded-xl border border-border bg-background p-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30"
                 required
               />

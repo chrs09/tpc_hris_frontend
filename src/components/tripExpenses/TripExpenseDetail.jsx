@@ -19,6 +19,7 @@ import ApprovedBy from "../approvals/ApprovedBy";
 import TripExpenseStatus from "./TripExpenseStatus";
 import { peso } from "./format";
 import LaneBudgetPanel from "./LaneBudgetPanel";
+import DateInput from "../ui/datePicker/DateInput";
 
 
 const inputClass =
@@ -617,7 +618,7 @@ function ReviewForm({ expense, busy, run }) {
             <p className="font-medium text-success">Reimburse {peso(reimburse)} with payroll.</p>
             <label className="mt-1 block text-xs text-fg-muted">
               Pay with the payroll covering
-              <input type="date" value={payrollDate} onChange={(e) => setPayrollDate(e.target.value)} className={`${inputClass} max-w-48`} />
+              <DateInput value={payrollDate} onChange={(value) => setPayrollDate(value)} className={`${inputClass} max-w-48`} />
             </label>
           </div>
         )}

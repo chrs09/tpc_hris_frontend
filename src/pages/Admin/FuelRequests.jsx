@@ -22,7 +22,8 @@ import { usePageCanEdit } from "../../hooks/usePageCanEdit";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
 import { matchesSearch } from "../../utils/search";
 import { TABLE_HEAD, TABLE_ROW } from "../../components/ui/table/tableStyles";
-import Pill from "../../components/ui/statusPill/StatusPill";
+import Pill from "../../components/ui/statusPill/StatusPill";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const getErrorMessage = (error) =>
   error.response?.data?.detail || error.message || "Something went wrong.";
@@ -596,11 +597,11 @@ export function FuelRequestModal({ requestId, onClose, onChanged }) {
                     <label className="mb-1 block text-xs font-medium text-fg-subtle">
                       Code expires
                     </label>
-                    <input
-                      type="datetime-local"
+                    <DateInput
+                      mode="datetime"
                       value={codeExpiresAt}
                       min={nowLocal()}
-                      onChange={(e) => setCodeExpiresAt(e.target.value)}
+                      onChange={(value) => setCodeExpiresAt(value)}
                       className={inputStyles}
                     />
                     <p className="mt-1 text-xs text-fg-subtle">

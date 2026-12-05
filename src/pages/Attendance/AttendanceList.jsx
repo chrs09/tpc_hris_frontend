@@ -47,6 +47,7 @@ import usePagination from "../../hooks/usePagination";
 import Pagination from "../../components/ui/pagination/Pagination";
 import { Button } from "../../components/ui/button/Button";
 import useModuleAccess from "../../hooks/useModuleAccess";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const AttendanceList = () => {
   // Recorded times aren't edited on this page -- Time Corrections
@@ -993,11 +994,10 @@ const AttendanceList = () => {
                   <ChevronLeft size={18} />
                 </button>
 
-                <input
-                  type="date"
+                <DateInput
                   value={reviewDate}
                   max={today}
-                  onChange={(e) => e.target.value && setReviewDate(e.target.value)}
+                  onChange={(value) => value && setReviewDate(value)}
                   className="border-x border-border bg-surface px-3 text-sm text-fg outline-none"
                 />
 
@@ -1153,23 +1153,21 @@ const AttendanceList = () => {
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="text-sm font-medium text-fg-muted">
                 From
-                <input
+                <DateInput
                   id="attendance-range-from"
-                  type="date"
                   value={draftRange[0]}
                   max={draftRange[1] || undefined}
-                  onChange={(e) => setDraftRange([e.target.value, draftRange[1]])}
+                  onChange={(value) => setDraftRange([value, draftRange[1]])}
                   className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
               </label>
               <label className="text-sm font-medium text-fg-muted">
                 To
-                <input
+                <DateInput
                   id="attendance-range-to"
-                  type="date"
                   value={draftRange[1]}
                   min={draftRange[0] || undefined}
-                  onChange={(e) => setDraftRange([draftRange[0], e.target.value])}
+                  onChange={(value) => setDraftRange([draftRange[0], value])}
                   className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
               </label>

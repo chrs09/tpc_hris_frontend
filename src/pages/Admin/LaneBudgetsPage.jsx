@@ -14,7 +14,8 @@ import {
   saveLaneBudgetTolerance,
   searchLaneStores,
   updateLaneBudget,
-} from "../../api/adminTripManagement/laneBudgets";
+} from "../../api/adminTripManagement/laneBudgets";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Trip Management -> Lane Budgets: the usual trip budget per lane (e.g.
 // Wingvan · Coca Cola T1 · Cebu Plant -> Bohol offshore). Dispatch copies
@@ -221,7 +222,7 @@ function LaneForm({ row, options, categories, onClose, onSaved }) {
             </label>
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-fg-muted">Effective from</span>
-              <input type="date" value={form.effective_from} onChange={(e) => set("effective_from", e.target.value)} className={inputCls} />
+              <DateInput value={form.effective_from} onChange={(value) => set("effective_from", value)} className={inputCls} />
             </label>
             <label className="flex items-end gap-2 pb-2">
               <input type="checkbox" checked={form.is_active} onChange={(e) => set("is_active", e.target.checked)} />

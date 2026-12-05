@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import ApprovedBy from "../approvals/ApprovedBy";
 import BankAccountLine from "./BankAccountLine";
+import DateInput from "../ui/datePicker/DateInput";
 
 const peso = (n) => `₱${Number(n || 0).toLocaleString()}`;
 
@@ -223,13 +224,12 @@ export default function CashAdvanceReleaseModal({
                 <label htmlFor="ca-released-date" className="mb-1 block text-sm font-medium text-fg">
                   Date released
                 </label>
-                <input
+                <DateInput
                   id="ca-released-date"
-                  type="date"
                   value={releasedDate}
                   min={approvedDay || undefined}
                   max={today}
-                  onChange={(e) => setReleasedDate(e.target.value)}
+                  onChange={(value) => setReleasedDate(value)}
                   required
                   className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-fg"
                 />

@@ -14,7 +14,8 @@ import {
   getDeductionOptions,
   getPurposes,
   getTerms,
-} from "../../api/cashAdvanceSettings";
+} from "../../api/cashAdvanceSettings";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const STATUS_STYLES = {
   pending: "bg-amber-100 text-amber-800",
@@ -521,12 +522,11 @@ const DriverCashAdvance = () => {
         >
           Date Needed
         </label>
-        <input
+        <DateInput
           id="ca-date-needed"
-          type="date"
           value={dateNeeded}
           min={todayPH()}
-          onChange={(e) => setDateNeeded(e.target.value)}
+          onChange={(value) => setDateNeeded(value)}
           className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30"
         />
 

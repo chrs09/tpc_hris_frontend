@@ -21,6 +21,7 @@ import { usePageCanEdit } from "../../hooks/usePageCanEdit";
 import ViewToggle from "../../components/ui/viewToggle/ViewToggle";
 import useViewType from "../../hooks/useViewType";
 import { clearApiCache } from "../../api/services/apiCache";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 const COLUMNS = [
   { key: "pending", label: "Pending" },
@@ -1333,11 +1334,10 @@ function OnboardingReviewModal({
                   </p>
                   {editingBirthday ? (
                     <div className="mt-2 flex items-center gap-2">
-                      <input
-                        type="date"
+                      <DateInput
                         autoFocus
                         value={birthdayDraft}
-                        onChange={(e) => setBirthdayDraft(e.target.value)}
+                        onChange={(value) => setBirthdayDraft(value)}
                         className="w-full rounded-lg border border-border bg-background p-1.5 text-sm text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                       />
                       {canEditPage && (

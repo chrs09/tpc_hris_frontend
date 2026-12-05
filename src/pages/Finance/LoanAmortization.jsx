@@ -18,6 +18,7 @@ import {
   setLoanStatus,
   updateLoan,
 } from "../../api/loanAmortization";
+import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Finance -> Loan Amortization: SSS and Pag-IBIG loans payroll pays down.
 // Enter the amount borrowed, the monthly amortization and the terms; each
@@ -446,7 +447,14 @@ export default function LoanAmortization() {
                   <label htmlFor="loan-start" className="mb-1 block text-xs font-medium text-fg-muted">
                     First deduction month
                   </label>
-                  <input id="loan-start" type="month" required value={form.start_month} onChange={set("start_month")} className={inputCls} />
+                  <DateInput
+                    id="loan-start"
+                    mode="month"
+                    required
+                    value={form.start_month}
+                    onChange={(v) => setForm((prev) => ({ ...prev, start_month: v }))}
+                    className={inputCls}
+                  />
                 </div>
                 <div>
                   <label htmlFor="loan-opening" className="mb-1 block text-xs font-medium text-fg-muted">

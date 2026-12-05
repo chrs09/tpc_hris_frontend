@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getTruckUtilization } from "../../api/adminTripManagement/fleet";
-import UnitStatusBadge from "./UnitStatusBadge";
+import UnitStatusBadge from "./UnitStatusBadge";
+import DateInput from "../ui/datePicker/DateInput";
 
 // Fleet Management -> Truck Utilization: per truck for a period -- trips,
 // days used, hours on trips, downtime (breakdown / maintenance / hold /
@@ -66,11 +67,11 @@ export default function TruckUtilization() {
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-surface p-4">
         <div className="w-40">
           <label htmlFor="util-from" className="mb-1 block text-xs font-medium text-fg-subtle">From</label>
-          <input id="util-from" type="date" value={dateFrom} max={dateTo} onChange={(e) => setDateFrom(e.target.value)} className={inputStyles} />
+          <DateInput id="util-from" value={dateFrom} max={dateTo} onChange={(value) => setDateFrom(value)} className={inputStyles} />
         </div>
         <div className="w-40">
           <label htmlFor="util-to" className="mb-1 block text-xs font-medium text-fg-subtle">To</label>
-          <input id="util-to" type="date" value={dateTo} min={dateFrom} onChange={(e) => setDateTo(e.target.value)} className={inputStyles} />
+          <DateInput id="util-to" value={dateTo} min={dateFrom} onChange={(value) => setDateTo(value)} className={inputStyles} />
         </div>
         <div className="flex flex-wrap gap-1.5">
           {["", ...(data?.by_truck_type || []).map((t) => t.truck_type)].map((t) => (

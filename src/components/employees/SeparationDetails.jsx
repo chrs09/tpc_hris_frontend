@@ -8,7 +8,8 @@ import {
   uploadSeparationDocument,
 } from "../../api/employee";
 import { usePageCanEdit } from "../../hooks/usePageCanEdit";
-import { confirmDialog } from "../ui/dialog/dialogService";
+import { confirmDialog } from "../ui/dialog/dialogService";
+import DateInput from "../ui/datePicker/DateInput";
 
 // 201 -> Inactive Employee Details: date clearance completed and the
 // scanned resignation letter, clearance and waiver & quitclaim (images or
@@ -114,11 +115,10 @@ export default function SeparationDetails({ employeeId }) {
         <p className="text-sm font-medium text-fg-muted">Date clearance completed</p>
         {canEdit ? (
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <input
-              type="date"
+            <DateInput
               value={date}
               min={data.inactive_date || undefined}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(value) => setDate(value)}
               className="h-10 rounded-lg border border-border bg-surface px-3 text-sm text-fg"
             />
             {dateChanged && (

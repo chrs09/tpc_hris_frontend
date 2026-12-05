@@ -8,6 +8,7 @@ import {
   saveTripStepTimes,
 } from "../../api/adminTripManagement/tripDate";
 import { searchTripsForCategory } from "../../api/adminTripManagement/tripCategory";
+import DateInput from "../ui/datePicker/DateInput";
 
 // Superadmin: move a trip encoded on the wrong day (or in the wrong order)
 // to the right date / start time. Pay, incentives and "Nth trip of the
@@ -156,12 +157,11 @@ export function ChangeTripDateModal({ trip, onClose, onSaved }) {
               <label htmlFor="trip-date-day" className="mb-1 block text-sm font-medium">
                 Correct date
               </label>
-              <input
+              <DateInput
                 id="trip-date-day"
-                type="date"
                 value={day}
                 max={todayPH()}
-                onChange={(e) => setDay(e.target.value)}
+                onChange={(value) => setDay(value)}
                 className={inputClass}
               />
             </div>
@@ -443,12 +443,12 @@ export function EditStepTimesModal({ trip, onClose, onSaved }) {
                   <label htmlFor={`step-${s.key}`} className="mb-1 block text-xs font-semibold text-fg-muted">
                     {s.label}
                   </label>
-                  <input
+                  <DateInput
+                    mode="datetime"
                     id={`step-${s.key}`}
-                    type="datetime-local"
                     value={times[s.key] || ""}
                     max={nowPH}
-                    onChange={(e) => setTimes((t) => ({ ...t, [s.key]: e.target.value }))}
+                    onChange={(value) => setTimes((t) => ({ ...t, [s.key]: value }))}
                     className={inputClass}
                   />
                   {edited && (

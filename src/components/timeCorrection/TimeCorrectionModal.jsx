@@ -5,6 +5,7 @@ import {
   getMyRecordedDay,
   uploadTimeCorrectionPhotos,
 } from "../../api/attendance/requests";
+import DateInput from "../ui/datePicker/DateInput";
 
 // "14:05" -> "2:05 PM".
 const to12h = (hhmm) => {
@@ -180,11 +181,10 @@ export default function TimeCorrectionModal({ date = "", onClose, onFiled }) {
         <div className="space-y-4">
           <div>
             <label className="mb-1 block text-sm font-medium text-fg-muted">Day</label>
-            <input
-              type="date"
+            <DateInput
               value={day}
               max={todayPH()}
-              onChange={(e) => setDay(e.target.value)}
+              onChange={(value) => setDay(value)}
               className={inputClass}
               required
             />
