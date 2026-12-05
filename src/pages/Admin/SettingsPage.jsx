@@ -7,11 +7,11 @@ import NavigationLayoutCard from "../../components/settings/NavigationLayoutCard
 import MobileAppVersionSettings from "../../components/settings/MobileAppVersionSettings";
 import TicketCategoriesSettings from "../../components/settings/TicketCategoriesSettings";
 
-// Administrator -> Settings: one section per module, picked from the list
-// on the left (a row of buttons on phones). The section is kept in the URL
+// Administrator -> Settings: one section per module, picked from the tab
+// row under the title. The section is kept in the URL
 // (?section=tickets) so a link can open it directly. Every section stays
-// mounted, so switching is instant and each entry in the list can show a
-// live summary of its section.
+// mounted, so switching is instant and each tab can show a live summary
+// of its section.
 const SECTIONS = [
   {
     key: "navigation",
@@ -67,61 +67,60 @@ export default function SettingsPage() {
 
       <h1 className="text-2xl font-bold text-fg">Settings</h1>
 
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-        <nav aria-label="Settings sections" className="lg:sticky lg:top-20 lg:w-60 lg:shrink-0">
-          <ul className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
-            {SECTIONS.map((s) => {
-              const Icon = s.icon;
-              const active = s.key === current;
-              return (
-                <li key={s.key} className="shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => open(s.key)}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
-                      active
-                        ? "bg-primary/10 text-primary"
-                        : "text-fg-muted hover:bg-surface-hover hover:text-fg"
-                    }`}
-                  >
-                    <Icon size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold">{s.label}</span>
-                      <span
-                        className={`hidden truncate text-xs lg:block ${
-                          active ? "text-primary/80" : "text-fg-subtle"
-                        }`}
-                      >
-                        {summaries[s.key] || s.hint}
-                      </span>
+      <nav aria-label="Settings sections" className="-mt-2 border-b border-border">
+        <ul className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+          {SECTIONS.map((s) => {
+            const Icon = s.icon;
+            const active = s.key === current;
+            return (
+              <li key={s.key} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => open(s.key)}
+                  aria-current={active ? "page" : undefined}
+                  title={summaries[s.key] || s.hint}
+                  className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                    active
+                      ? "border-primary text-primary"
+                      : "border-transparent text-fg-subtle hover:text-fg"
+                  }`}
+                >
+                  <Icon size={16} className="shrink-0" aria-hidden="true" />
+                  {s.label}
+                  {summaries[s.key] && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        active ? "bg-primary/10 text-primary" : "bg-surface-hover text-fg-subtle"
+                      }`}
+                    >
+                      {summaries[s.key]}
                     </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
 
-        <section aria-labelledby="settings-section-title" className="min-w-0 flex-1 space-y-5">
-          <header>
-            <h2 id="settings-section-title" className="text-lg font-semibold text-fg">
-              {section.title}
-            </h2>
-            <p className="mt-0.5 text-sm text-fg-muted">{section.description}</p>
-          </header>
+      <section aria-labelledby="settings-section-title" className="space-y-5">
+        <header>
+          <h2 id="settings-section-title" className="text-lg font-semibold text-fg">
+            {section.title}
+          </h2>
+          <p className="mt-0.5 text-sm text-fg-muted">{section.description}</p>
+        </header>
 
-          <div hidden={current !== "navigation"}>
-            <NavigationLayoutCard canEdit={canEditPage} />
-          </div>
-          <div hidden={current !== "mobile"}>
-            <MobileAppVersionSettings canEditPage={canEditPage} onSummary={mobileSummary} />
-          </div>
-          <div hidden={current !== "tickets"}>
-            <TicketCategoriesSettings onSummary={ticketSummary} />
-          </div>
-        </section>
-      </div>
+        <div hidden={current !== "navigation"}>
+          <NavigationLayoutCard canEdit={canEditPage} />
+        </div>
+        <div hidden={current !== "mobile"}>
+          <MobileAppVersionSettings canEditPage={canEditPage} onSummary={mobileSummary} />
+        </div>
+        <div hidden={current !== "tickets"}>
+          <TicketCategoriesSettings onSummary={ticketSummary} />
+        </div>
+      </section>
     </div>
   );
 }
