@@ -64,13 +64,10 @@ export default function NavigationLayoutCard({ canEdit }) {
   return (
     <div className="rounded-2xl border border-border bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-fg">Navigation</h2>
-          <p className="mt-1 text-sm text-fg-subtle">
-            Your own sidebar order and phone bottom bar. Only your account changes; other
-            people keep the default menu.
-          </p>
-        </div>
+        {/* The Settings page's section header carries the title. */}
+        <p className="max-w-[62ch] text-sm text-fg-muted">
+          Only your account changes; everyone else keeps the default menu.
+        </p>
         {canEdit && (
           <div className="flex gap-2">
             <button
@@ -78,7 +75,7 @@ export default function NavigationLayoutCard({ canEdit }) {
               onClick={reset}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-fg-muted hover:bg-surface-hover"
             >
-              <RotateCcw size={14} /> Default
+              <RotateCcw size={14} /> Reset to default
             </button>
             <button
               type="button"
@@ -86,7 +83,7 @@ export default function NavigationLayoutCard({ canEdit }) {
               disabled={saving}
               className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
             >
-              {saving ? "Saving..." : "Save"}
+              {saving ? "Saving..." : "Save menu"}
             </button>
           </div>
         )}

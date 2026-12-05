@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { Forward, Globe, History, MessageSquare, Search, Settings2, X } from "lucide-react";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import SearchSelect from "../../components/SearchSelect";
+import TicketCategoriesSettings from "../../components/settings/TicketCategoriesSettings";
 import { confirmDialog } from "../../components/ui/dialog/dialogService";
 import {
   getTickets,
@@ -13,7 +14,6 @@ import {
   removeTicketImage,
   getTicketAssignees,
   getTicketCategories,
-  saveTicketCategory,
   forwardTicket,
   getTicketComments,
   addTicketComment,
@@ -56,7 +56,6 @@ export default function TicketsPage() {
   const [users, setUsers] = useState([]);
   // Categories route tickets to an Org Chart unit (team).
   const [categories, setCategories] = useState([]);
-  const [teams, setTeams] = useState([]);
   const [canManage, setCanManage] = useState(false);
   const [seesAll, setSeesAll] = useState(false);
   // "mine" (default, for everyone): tickets you filed, are assigned, or
@@ -71,7 +70,6 @@ export default function TicketsPage() {
     try {
       const data = await getTicketCategories(true);
       setCategories(data.categories || []);
-      setTeams(data.teams || []);
       setCanManage(Boolean(data.can_manage));
     } catch {
       setCategories([]);
@@ -442,8 +440,6 @@ export default function TicketsPage() {
 
       {showCategories && (
         <CategoriesModal
-          categories={categories}
-          teams={teams}
           onClose={() => setShowCategories(false)}
           onSaved={loadCategories}
         />
@@ -1498,166 +1494,31 @@ const ForwardModal = ({ ticket, users = [], categories = [], onClose, onForwarde
   );
 };
 
-const EMPTY_CATEGORY = {
-  name: "",
-  description: "",
-  org_unit_id: null,
-  is_public: false,
-  is_active: true,
-  sort_order: 0,
-};
-
-// Ticket categories: what a ticket is about, which Org Chart unit
-// handles it, and whether customers can pick it on /support.
-const CategoriesModal = ({ categories = [], teams = [], onClose, onSaved }) => {
-  const [editing, setEditing] = useState(null);
-  const [saving, setSaving] = useState(false);
-
-  const save = async () => {
-    if (!editing.name.trim()) {
-      toast.error("Name is required.");
-      return;
-    }
-    try {
-      setSaving(true);
-      await saveTicketCategory({ ...editing, name: editing.name.trim() });
-      toast.success("Category saved.");
-      setEditing(null);
-      onSaved();
-    } catch (error) {
-      toast.error(getErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-2xl border border-border bg-surface shadow-xl">
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <div>
-            <h3 className="text-lg font-bold text-fg">Ticket categories</h3>
-            <p className="text-xs text-fg-subtle">
-              Each category goes to an Org Chart unit. Public ones show on the customer
-              support form.
-            </p>
-          </div>
-          <button type="button" onClick={onClose} className="text-fg-muted hover:text-fg">
-            ✕
-          </button>
-        </div>
-
-        <div className="flex-1 space-y-2 overflow-y-auto px-6 py-4">
-          {categories.map((c) => (
-            <div
-              key={c.id}
-              className={`flex items-center justify-between gap-3 rounded-xl border border-border p-3 ${
-                c.is_active ? "" : "opacity-60"
-              }`}
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-fg">
-                  {c.name}
-                  {c.is_public && (
-                    <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                      Public
-                    </span>
-                  )}
-                  {!c.is_active && (
-                    <span className="ml-2 rounded-full bg-surface-active px-2 py-0.5 text-[10px] font-semibold text-fg-muted">
-                      Hidden
-                    </span>
-                  )}
-                </p>
-                <p className="text-xs text-fg-muted">
-                  → {c.team_name || "No team (unassigned)"}
-                  {c.description ? ` · ${c.description}` : ""}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditing({ ...EMPTY_CATEGORY, ...c, description: c.description || "" })}
-                className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-fg hover:bg-surface-hover"
-              >
-                Edit
-              </button>
-            </div>
-          ))}
-
-          {editing ? (
-            <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
-              <p className="text-sm font-semibold text-fg">
-                {editing.id ? `Edit ${editing.name || "category"}` : "New category"}
-              </p>
-              <input
-                value={editing.name}
-                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                placeholder="Name, e.g. Trip / Delivery"
-                className="w-full rounded-xl border border-border bg-background p-2.5 text-sm text-fg"
-              />
-              <input
-                value={editing.description}
-                onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                placeholder="Short description (shown to customers if public)"
-                className="w-full rounded-xl border border-border bg-background p-2.5 text-sm text-fg"
-              />
-              <SearchSelect
-                value={teams.find((t) => t.id === editing.org_unit_id) || null}
-                options={teams}
-                onChange={(t) => setEditing({ ...editing, org_unit_id: t?.id ?? null })}
-                getOptionLabel={(t) => t?.name || ""}
-                getOptionValue={(t) => t?.id}
-                placeholder="Handled by (Org Chart unit)"
-              />
-              <div className="flex flex-wrap gap-4 text-sm text-fg">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={editing.is_public}
-                    onChange={(e) => setEditing({ ...editing, is_public: e.target.checked })}
-                    className="h-4 w-4 accent-primary"
-                  />
-                  Customers can pick it
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={editing.is_active}
-                    onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })}
-                    className="h-4 w-4 accent-primary"
-                  />
-                  Active
-                </label>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditing(null)}
-                  className="rounded-xl border border-border px-4 py-2 text-sm text-fg-muted hover:bg-surface-hover"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={save}
-                  disabled={saving}
-                  className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
-                >
-                  {saving ? "Saving..." : "Save"}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setEditing({ ...EMPTY_CATEGORY, sort_order: categories.length })}
-              className="w-full rounded-xl border border-dashed border-border py-3 text-sm font-medium text-fg-muted hover:bg-surface-hover"
-            >
-              + Add category
-            </button>
-          )}
-        </div>
+// Same editor as Administrator -> Settings -> Tickets.
+const CategoriesModal = ({ onClose, onSaved }) => (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ticket-categories-title"
+      className="flex max-h-[88vh] w-full max-w-5xl flex-col rounded-2xl border border-border bg-surface shadow-xl"
+    >
+      <div className="flex items-center justify-between border-b border-border px-6 py-4">
+        <h3 id="ticket-categories-title" className="text-lg font-bold text-fg">
+          Ticket categories
+        </h3>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="rounded-lg p-1.5 text-fg-muted hover:bg-surface-hover hover:text-fg"
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto px-6 py-5">
+        <TicketCategoriesSettings onChanged={onSaved} />
       </div>
     </div>
-  );
-};
+  </div>
+);
