@@ -224,6 +224,13 @@ export const MODULE_GROUPS = [
         path: "/dashboard/admin/fuel-consumption",
       },
       {
+        // Stock items (auto parts...) kept by the stock keeper, issued to
+        // trucks (app/api/finance/stock_issuance.py).
+        key: "stock_issuance",
+        label: "Stock Issuance",
+        path: "/dashboard/admin/stock-issuance",
+      },
+      {
         // Base days per month for Truck Utilization.
         key: "utilization_settings",
         label: "Utilization Settings",
@@ -268,6 +275,12 @@ export const MODULE_GROUPS = [
         key: "cost_centers",
         label: "Cost Centers",
         path: "/dashboard/finance/cost-centers",
+      },
+      {
+        // Common items on expense lines: unit, category, stock item.
+        key: "expense_particulars",
+        label: "Particulars",
+        path: "/dashboard/finance/particulars",
       },
       {
         key: "cash_advance",

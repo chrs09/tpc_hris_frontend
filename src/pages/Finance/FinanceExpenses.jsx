@@ -77,12 +77,14 @@ const STEP_STYLE = {
 
 // What this person may change on an expense at its step.
 const editRights = (row, perms) => {
-  if (!row) return { details: perms.create, payment: perms.superadmin };
-  if (perms.superadmin) return { details: true, payment: true };
+  if (!row) return { details: perms.create, payment: perms.superadmin, charges: false };
+  if (perms.superadmin) return { details: true, payment: true, charges: true };
   const receiving = row.step === "FOR_RECEIVING" || row.step === "RETURNED";
   return {
     details: receiving && (perms.create || perms.receive),
     payment: row.step === "FOR_PAYMENT" && perms.pay,
+    // Finance may fix a line's category / charge at any step (logged).
+    charges: Boolean(perms.receive || perms.pay),
   };
 };
 
@@ -118,6 +120,16 @@ const mapExpenseFromApi = (expense) => ({
         unit: item.unit ?? "Piece",
         unitPrice: item.unit_price ?? "",
         amount: item.amount ?? 0,
+        // Per-line charge.
+        particularId: item.particular_id ?? null,
+        categoryId: item.category_id ?? null,
+        categoryName: item.category_name ?? "",
+        chargedTo: item.charged_to ?? null,
+        costCenterId: item.cost_center_id ?? null,
+        costCenterName: item.cost_center_name ?? "",
+        vehicleId: item.vehicle_id ?? null,
+        vehiclePlate: item.vehicle_plate ?? "",
+        tripRef: item.trip_ref ?? "",
       }))
     : [],
 
@@ -180,6 +192,12 @@ const buildExpenseFormData = (expense) => {
         unit: item.unit || "Piece",
         unit_price: item.unitPrice === "" ? null : Number(item.unitPrice),
         amount: Number(item.amount || 0),
+        particular_id: item.particularId ?? null,
+        category_id: item.categoryId ?? null,
+        charged_to: item.chargedTo || null,
+        cost_center_id: item.costCenterId ?? null,
+        vehicle_id: item.vehicleId ?? null,
+        trip_ref: item.tripRef || null,
       })),
     ),
   );
@@ -831,7 +849,7 @@ export default function FinanceExpenses() {
                         View
                       </button>
 
-                      {canEditPage && (editRights(row, perms).details || editRights(row, perms).payment) && (
+                      {canEditPage && (editRights(row, perms).details || editRights(row, perms).payment || editRights(row, perms).charges) && (
                         <button
                         type="button"
                         onClick={() => openEdit(row)}
@@ -943,7 +961,7 @@ export default function FinanceExpenses() {
                             View
                           </button>
 
-                          {canEditPage && (editRights(row, perms).details || editRights(row, perms).payment) && (
+                          {canEditPage && (editRights(row, perms).details || editRights(row, perms).payment || editRights(row, perms).charges) && (
                             <button
                             type="button"
                             onClick={() => openEdit(row)}
@@ -999,6 +1017,7 @@ export default function FinanceExpenses() {
         saving={saving || acting}
         canEditDetails={drawerMode === "create" ? perms.create : editRights(selected, perms).details}
         canEditPayment={drawerMode === "create" ? perms.superadmin : editRights(selected, perms).payment}
+        canFixCharges={drawerMode !== "create" && editRights(selected, perms).charges}
         showPayment={drawerMode !== "create" || perms.superadmin}
         stepInfo={stepInfo(selected)}
         stepActions={canEditPage ? stepActions(selected) : null}

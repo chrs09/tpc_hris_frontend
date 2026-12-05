@@ -375,6 +375,13 @@ export function getNavGroups(role) {
           moduleKey: "fleet_management.fuel_consumption",
         },
         {
+          // Stock items kept by the stock keeper, issued to trucks.
+          label: "Stock Issuance",
+          path: "/dashboard/admin/stock-issuance",
+          roles: ["superadmin"],
+          moduleKey: "fleet_management.stock_issuance",
+        },
+        {
           // Base days per month -- Truck Utilization's denominator.
           label: "Utilization Settings",
           path: "/dashboard/admin/utilization-settings",
@@ -455,6 +462,13 @@ export function getNavGroups(role) {
           path: "/dashboard/finance/cost-centers",
           roles: ["superadmin"],
           moduleKey: "finance.cost_centers",
+        },
+        {
+          // Common items on expense lines (unit, category, stock item).
+          label: "Particulars",
+          path: "/dashboard/finance/particulars",
+          roles: ["superadmin"],
+          moduleKey: "finance.expense_particulars",
         },
         {
           // Banks offered on the employee 201 form (Bank Type).

@@ -1,8 +1,15 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { Fragment, createContext, useContext, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { chargedToLabel, getExpenseCategories } from "../../api/expenseSetup";
+import {
+  CHARGED_TO,
+  chargedToLabel,
+  getCostCenters,
+  getExpenseCategories,
+  getExpenseParticulars,
+  getExpenseVehicles,
+} from "../../api/expenseSetup";
 
-import { extractFinanceExpenseReceipt } from "../../api/financeExpenses";
+import { extractFinanceExpenseReceipt, getFinanceExpenseDetail } from "../../api/financeExpenses";
 
 import { parseReceiptText } from "../../utils/expenseReceiptParser";
 
@@ -293,6 +300,145 @@ function SelectField({
   );
 }
 
+const chargeInput =
+  "h-9 w-full rounded-lg border border-border bg-surface px-2 text-sm text-fg-muted outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface-hover";
+
+// Per-line charge: expense category, what it's charged to and the trip /
+// truck / cost center. Defaults come from the item (Finance ->
+// Particulars) and its category; the encoder can change them, and Finance
+// can fix them later at any step (each change is logged).
+function LineCharge({ item, readOnly, categories, costCenters, vehicles, onChange }) {
+  const category = categories.find((c) => c.id === item.categoryId);
+  const categoryOptions =
+    item.categoryId && !category && item.categoryName
+      ? [...categories, { id: item.categoryId, name: item.categoryName }]
+      : categories;
+  const centerOptions =
+    item.costCenterId && !costCenters.some((c) => c.id === item.costCenterId) && item.costCenterName
+      ? [...costCenters, { id: item.costCenterId, name: item.costCenterName }]
+      : costCenters;
+
+  const target = () => {
+    if (item.chargedTo === "truck") return item.vehiclePlate || vehicles.find((v) => v.id === item.vehicleId)?.plate_number;
+    if (item.chargedTo === "trip") return item.tripRef;
+    return item.costCenterName || costCenters.find((c) => c.id === item.costCenterId)?.name;
+  };
+
+  if (readOnly) {
+    const t = target();
+    return (
+      <p className="text-xs text-fg-subtle">
+        <span className="font-medium text-fg-muted">{item.categoryName || category?.name || "No category"}</span>
+        {item.chargedTo && (
+          <>
+            {" · Charged to "}
+            {chargedToLabel(item.chargedTo).toLowerCase()}
+            {t ? `: ${t}` : item.chargedTo === "stock_item" ? " (kept in stock)" : ""}
+          </>
+        )}
+      </p>
+    );
+  }
+
+  const pickCategory = (c) =>
+    onChange({
+      categoryId: c?.id ?? null,
+      categoryName: c?.name ?? "",
+      ...(c && c.charged_to
+        ? {
+            chargedTo: item.chargedTo === "stock_item" ? "stock_item" : c.charged_to,
+            costCenterId: c.cost_center_id ?? null,
+            costCenterName: c.cost_center_name ?? "",
+          }
+        : {}),
+    });
+
+  return (
+    <div className="grid gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)]">
+      <SearchSelect
+        value={categoryOptions.find((c) => c.id === item.categoryId) || null}
+        options={categoryOptions}
+        getOptionLabel={(c) => (c ? c.name : "")}
+        getOptionValue={(c) => c?.id}
+        onChange={pickCategory}
+        placeholder="Expense category"
+      />
+      <select
+        aria-label="Charged to"
+        value={item.chargedTo || ""}
+        onChange={(e) => onChange({ chargedTo: e.target.value || null })}
+        className={chargeInput}
+      >
+        <option value="">Charged to...</option>
+        {CHARGED_TO.map((c) => (
+          <option key={c.value} value={c.value}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+      {item.chargedTo === "truck" ? (
+        <SearchSelect
+          value={vehicles.find((v) => v.id === item.vehicleId) || null}
+          options={vehicles}
+          getOptionLabel={(v) => (v ? `${v.plate_number}${v.unit_code ? ` (${v.unit_code})` : ""}` : "")}
+          getOptionValue={(v) => v?.id}
+          onChange={(v) => onChange({ vehicleId: v?.id ?? null, vehiclePlate: v?.plate_number ?? "" })}
+          placeholder="Which truck"
+        />
+      ) : item.chargedTo === "trip" ? (
+        <input
+          value={item.tripRef || ""}
+          onChange={(e) => onChange({ tripRef: e.target.value })}
+          placeholder="Trip / ticket no."
+          maxLength={100}
+          className={chargeInput}
+        />
+      ) : item.chargedTo === "cost_center" || item.chargedTo === "stock_item" ? (
+        <SearchSelect
+          value={centerOptions.find((c) => c.id === item.costCenterId) || null}
+          options={centerOptions}
+          getOptionLabel={(c) => (c ? c.name : "")}
+          getOptionValue={(c) => c?.id}
+          onChange={(c) => onChange({ costCenterId: c?.id ?? null, costCenterName: c?.name ?? "" })}
+          placeholder={item.chargedTo === "stock_item" ? "Cost center (optional)" : "Cost center"}
+        />
+      ) : (
+        <span />
+      )}
+    </div>
+  );
+}
+
+// Who changed what on the lines after saving (Finance fixes included).
+function LineChanges({ changes }) {
+  if (!changes?.length) return null;
+  return (
+    <details className="mt-3 rounded-xl border border-border bg-surface px-3 py-2">
+      <summary className="cursor-pointer text-xs font-medium text-fg-muted">
+        Line changes ({changes.length})
+      </summary>
+      <ul className="mt-2 max-h-60 space-y-1.5 overflow-auto text-xs text-fg-muted">
+        {changes.map((c) => (
+          <li key={c.id}>
+            <span className="font-medium text-fg">{c.item_label || "Line"}</span>
+            {": "}
+            {c.field === "Line"
+              ? c.new_value === "Added"
+                ? "line added"
+                : "line removed"
+              : `${c.field} ${c.old_value ?? "(blank)"} → ${c.new_value ?? "(blank)"}`}
+            <span className="text-fg-subtle">
+              {" "}
+              by {c.changed_by_name || "someone"},{" "}
+              {c.changed_at ? new Date(c.changed_at).toLocaleString() : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function Section({ title, children }) {
   return (
     <section className="rounded-xl border border-border bg-surface-hover p-4">
@@ -318,6 +464,9 @@ export default function ExpenseDrawer({
   // now, a note at the top (step, returned reason...) and step buttons.
   canEditDetails = true,
   canEditPayment = true,
+  // Finance (Receive / Pay): may fix each line's category and charge at
+  // any step; logged.
+  canFixCharges = false,
   showPayment = true,
   stepInfo = null,
   stepActions = null,
@@ -328,16 +477,37 @@ export default function ExpenseDrawer({
   // Categories from Finance -> Expense Categories (only the ones this
   // person may use): charged to, cost center, receipt required.
   const [categoryList, setCategoryList] = useState([]);
+  // Per-line charge choices and the Particulars list (suggestions).
+  const [costCenterList, setCostCenterList] = useState([]);
+  const [vehicleList, setVehicleList] = useState([]);
+  const [particularList, setParticularList] = useState([]);
+  const [itemChanges, setItemChanges] = useState([]);
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
+    const keep = (setter, pick) => (data) => !cancelled && setter(pick(data));
+    const clear = (setter) => () => !cancelled && setter([]);
     getExpenseCategories()
-      .then((data) => !cancelled && setCategoryList(data.items || []))
-      .catch(() => !cancelled && setCategoryList([]));
+      .then(keep(setCategoryList, (d) => d.items || []))
+      .catch(clear(setCategoryList));
+    getCostCenters()
+      .then(keep(setCostCenterList, (d) => d.items || []))
+      .catch(clear(setCostCenterList));
+    getExpenseVehicles()
+      .then(keep(setVehicleList, (d) => d || []))
+      .catch(clear(setVehicleList));
+    getExpenseParticulars()
+      .then(keep(setParticularList, (d) => d.items || []))
+      .catch(clear(setParticularList));
+    if (expense?.id) {
+      getFinanceExpenseDetail(expense.id)
+        .then(keep(setItemChanges, (res) => res.data?.item_changes || []))
+        .catch(clear(setItemChanges));
+    }
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, expense?.id]);
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
@@ -407,6 +577,7 @@ export default function ExpenseDrawer({
   // Create: the first box only. Each step locks the part it doesn't own.
   const detailsRO = isView || !canEditDetails;
   const payRO = isView || !canEditPayment;
+  const chargesRO = isView || !(canEditDetails || canFixCharges);
 
   const update = (field, value) => {
     setForm((prev) => ({
@@ -460,6 +631,29 @@ export default function ExpenseDrawer({
         [field]: value,
       };
 
+      // A known item (Finance -> Particulars): its unit, category and
+      // charge become the line's defaults.
+      if (field === "particulars") {
+        const key = String(value || "").trim().toLowerCase();
+        const known = particularList.find((p) => p.name.toLowerCase() === key);
+        if (known && known.id !== items[index].particularId) {
+          updatedItem.particularId = known.id;
+          if (known.default_unit && units.includes(known.default_unit)) {
+            updatedItem.unit = known.default_unit;
+          }
+          if (known.category_id) {
+            updatedItem.categoryId = known.category_id;
+            updatedItem.categoryName = known.category_name || "";
+            updatedItem.chargedTo = known.category_charged_to || updatedItem.chargedTo;
+            updatedItem.costCenterId = known.category_cost_center_id ?? null;
+            updatedItem.costCenterName = "";
+          }
+          if (known.is_stock_item) updatedItem.chargedTo = "stock_item";
+        } else if (!known) {
+          updatedItem.particularId = null;
+        }
+      }
+
       // Calculate amount automatically
       if (field === "qty" || field === "unitPrice") {
         const qty = Number(
@@ -483,6 +677,14 @@ export default function ExpenseDrawer({
       };
     });
   };
+
+  // Change several fields of one line (its charge).
+  const patchItem = (index, patch) =>
+    setForm((prev) => {
+      const items = [...(prev.items || [])];
+      items[index] = { ...items[index], ...patch };
+      return { ...prev, items };
+    });
 
   const addItem = () => {
     setForm((prev) => ({
@@ -738,8 +940,21 @@ export default function ExpenseDrawer({
       ? calculatedAmount
       : 0;
 
+    // A line with no category takes the expense's Category and its charge.
+    const items = (form.items || []).map((item) =>
+      item.categoryId || !pickedCategory
+        ? item
+        : {
+            ...item,
+            categoryId: pickedCategory.id,
+            chargedTo: item.chargedTo || pickedCategory.charged_to,
+            costCenterId: item.costCenterId ?? pickedCategory.cost_center_id ?? null,
+          },
+    );
+
     onSave({
       ...form,
+      items,
       amount,
       id: expense?.id,
     });
@@ -935,12 +1150,15 @@ export default function ExpenseDrawer({
           </Section>
 
           <Section title="Expense Details">
-            <SelectField
-              label="Payment Type"
+            {/* Invoice Date first so Payment Type sits beside PO #. */}
+            <Field
+              label="Invoice Date"
+              type="date"
               disabled={detailsRO}
-              value={form.paymentType || "PO"}
-              options={["PO", "Cash"]}
-              onChange={handlePaymentTypeChange}
+              value={form.invoiceDate?.slice(0, 10)}
+              onChange={(v) => update("invoiceDate", v)}
+              suggestions={ocrSuggestions.invoiceDate}
+              formatSuggestion={fmtDateChip}
             />
 
             <Field
@@ -950,14 +1168,12 @@ export default function ExpenseDrawer({
               onChange={() => {}}
             />
 
-            <Field
-              label="Invoice Date"
-              type="date"
+            <SelectField
+              label="Payment Type"
               disabled={detailsRO}
-              value={form.invoiceDate?.slice(0, 10)}
-              onChange={(v) => update("invoiceDate", v)}
-              suggestions={ocrSuggestions.invoiceDate}
-              formatSuggestion={fmtDateChip}
+              value={form.paymentType || "PO"}
+              options={["PO", "Cash"]}
+              onChange={handlePaymentTypeChange}
             />
 
             {/* PO # only applies to PO expenses */}
@@ -1012,7 +1228,8 @@ export default function ExpenseDrawer({
                   </h4>
 
                   <p className="mt-0.5 text-xs text-fg-subtle">
-                    Add the items included in this invoice.
+                    Add the items included in this invoice. Pick a common item to fill its unit and
+                    charge, or type a new one. Each line has its own category and charge.
                   </p>
                 </div>
 
@@ -1062,10 +1279,8 @@ export default function ExpenseDrawer({
 
                   <tbody>
                     {(form.items || []).map((item, index) => (
-                      <tr
-                        key={item.id ?? `new-${index}`}
-                        className="border-b border-border last:border-b-0"
-                      >
+                      <Fragment key={item.id ?? `new-${index}`}>
+                      <tr>
                         {/* Particulars */}
                         <td className="px-3 py-3">
                           {detailsRO ? (
@@ -1075,9 +1290,10 @@ export default function ExpenseDrawer({
                           ) : (
                             <input
                               type="text"
+                              list="expense-particulars"
                               value={item.particulars ?? ""}
                               disabled={saving}
-                              placeholder="Enter particular"
+                              placeholder="Pick or type an item"
                               onChange={(e) =>
                                 updateItem(
                                   index,
@@ -1199,10 +1415,29 @@ export default function ExpenseDrawer({
                           </td>
                         )}
                       </tr>
+                      <tr className="border-b border-border last:border-b-0">
+                        <td colSpan={detailsRO ? 5 : 6} className="px-3 pb-3 pt-0">
+                          <LineCharge
+                            item={item}
+                            readOnly={chargesRO}
+                            categories={categoryList}
+                            costCenters={costCenterList}
+                            vehicles={vehicleList}
+                            onChange={(patch) => patchItem(index, patch)}
+                          />
+                        </td>
+                      </tr>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
               </div>
+              <datalist id="expense-particulars">
+                {particularList.map((p) => (
+                  <option key={p.id} value={p.name} />
+                ))}
+              </datalist>
+              <LineChanges changes={itemChanges} />
 
               <div className="mt-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
                 {ocrSuggestions.total && (
@@ -1461,7 +1696,7 @@ export default function ExpenseDrawer({
             {isView ? "Close" : "Cancel"}
           </button>
 
-          {!isView && (canEditDetails || canEditPayment) && (
+          {!isView && (canEditDetails || canEditPayment || canFixCharges) && (
             <button
               type="button"
               onClick={save}
