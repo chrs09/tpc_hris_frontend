@@ -444,6 +444,14 @@ export function getNavGroups(role) {
           moduleKey: "finance.finance_trips",
         },
         {
+          // One month: by category, by cost center, trip costs vs lane
+          // budgets, open exceptions.
+          label: "Expense Summary",
+          path: "/dashboard/finance/expense-summary",
+          roles: ["superadmin"],
+          moduleKey: "finance.expense_summary",
+        },
+        {
           label: "Expenses",
           path: "/dashboard/finance/expenses",
           roles: ["superadmin"],

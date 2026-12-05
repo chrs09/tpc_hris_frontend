@@ -80,3 +80,10 @@ export const issueStock = async (payload) => (await api.post("/stock/issuances",
 
 export const voidStockIssuance = async (issuanceId, reason) =>
   (await api.post(`/stock/issuances/${issuanceId}/void`, { reason })).data;
+
+// Finance -> Expense Summary (backend app/services/expense_summary.py):
+// one month ("YYYY-MM"; default this month).
+export const getExpenseSummary = async (month) => {
+  const res = await api.get("/expense-summary", { params: month ? { month } : undefined });
+  return res.data;
+};

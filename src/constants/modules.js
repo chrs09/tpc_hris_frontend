@@ -254,6 +254,13 @@ export const MODULE_GROUPS = [
         path: "/dashboard/finance/trips",
       },
       {
+        // One month's spending by category / cost center, trip costs vs
+        // lane budgets, open exceptions (app/services/expense_summary.py).
+        key: "expense_summary",
+        label: "Expense Summary",
+        path: "/dashboard/finance/expense-summary",
+      },
+      {
         key: "finance_expenses",
         label: "Expenses",
         path: "/dashboard/finance/expenses",
