@@ -119,17 +119,40 @@ export default function EmployeeForm({
   // Pay: superadmin, the "View pay" tick, or your own record. Only a
   // superadmin enters it.
   const showsPay = isSuperAdmin || Boolean(access?.can_view_pay);
+  // Revealed numbers are kept here: in view mode the drawer shows a fresh
+  // copy of the record (and My Profile ignores handleChange), so they'd
+  // otherwise never appear. A revealed value shows wherever the field is
+  // still masked; a newly typed number wins.
+  const [revealed, setRevealed] = useState({});
+  const [revealedFor, setRevealedFor] = useState(employee?.id);
+  if (revealedFor !== employee?.id) {
+    setRevealedFor(employee?.id);
+    setRevealed({});
+  }
+  const shownValue = (field) =>
+    isMasked(formData[field]) && revealed[field] != null
+      ? revealed[field]
+      : formData[field];
   const govMasked = ["sss", "philhealth", "pagibig", "tin"].some((f) =>
-    isMasked(formData[f]),
+    isMasked(shownValue(f)),
   );
   const bankMasked = ["account_name", "account_number"].some((f) =>
-    isMasked(formData[f]),
+    isMasked(shownValue(f)),
   );
-  // Revealed numbers go into the form, so saving keeps them unchanged.
-  const fillRevealed = (mapping) => (values) =>
-    Object.entries(mapping).forEach(([formField, valueField]) =>
-      handleChange(formField, values[valueField] ?? ""),
-    );
+  // Revealed numbers also go into the form while editing; saving a still
+  // masked value keeps the stored one anyway.
+  const fillRevealed = (mapping) => (values) => {
+    const next = {};
+    Object.entries(mapping).forEach(([formField, valueField]) => {
+      next[formField] = values[valueField] ?? "";
+    });
+    setRevealed((prev) => ({ ...prev, ...next }));
+    if (isEditing) {
+      Object.entries(next).forEach(([f, v]) => {
+        if (isMasked(formData[f])) handleChange(f, v);
+      });
+    }
+  };
   // Department, position, pay and schedule of an existing employee change
   // only in Work History (with an effective date); a new employee sets them here.
   const jobEditable = isEditing && !employee?.id;
@@ -858,7 +881,7 @@ export default function EmployeeForm({
             <EditableField
               label="SSS Number"
               field="sss"
-              value={formData.sss}
+              value={shownValue("sss")}
               isEditing={isEditing}
               onChange={handleChange}
             />
@@ -866,7 +889,7 @@ export default function EmployeeForm({
             <EditableField
               label="PhilHealth Number"
               field="philhealth"
-              value={formData.philhealth}
+              value={shownValue("philhealth")}
               isEditing={isEditing}
               onChange={handleChange}
             />
@@ -874,7 +897,7 @@ export default function EmployeeForm({
             <EditableField
               label="Pag-IBIG Number"
               field="pagibig"
-              value={formData.pagibig}
+              value={shownValue("pagibig")}
               isEditing={isEditing}
               onChange={handleChange}
             />
@@ -882,7 +905,7 @@ export default function EmployeeForm({
             <EditableField
               label="TIN Number"
               field="tin"
-              value={formData.tin}
+              value={shownValue("tin")}
               isEditing={isEditing}
               onChange={handleChange}
             />
@@ -979,7 +1002,7 @@ export default function EmployeeForm({
               <EditableField
                 label="Account Name"
                 field="account_name"
-                value={formData.account_name}
+                value={shownValue("account_name")}
                 isEditing={isEditing}
                 onChange={handleChange}
               />
@@ -987,7 +1010,7 @@ export default function EmployeeForm({
               <EditableField
                 label="Account Number"
                 field="account_number"
-                value={formData.account_number}
+                value={shownValue("account_number")}
                 isEditing={isEditing}
                 onChange={handleChange}
               />
