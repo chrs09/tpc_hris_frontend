@@ -44,7 +44,6 @@ const FIELD_LABELS = {
   schedule_template_name: "Work schedule",
 };
 const MONEY = ["daily_rate", "monthly_basic", "monthly_allow"];
-const RATE_FIELDS = MONEY;
 
 function ChangeForm({ current, scheduleTemplates, showRates, onCancel, onSave, saving }) {
   const noScheduleLabel = useNoScheduleLabel();
@@ -76,8 +75,14 @@ function ChangeForm({ current, scheduleTemplates, showRates, onCancel, onSave, s
       schedule_template_id: form.schedule_template_id ? Number(form.schedule_template_id) : null,
     };
     if (showRates) {
-      for (const field of RATE_FIELDS) {
-        if (form[field] !== "") payload[field] = Number(form[field]);
+      // Only the rates shown for this payroll type (daily, or monthly basic
+      // + allowance). The hidden ones keep what the 201 has.
+      const shown = isMonthly ? ["monthly_basic", "monthly_allow"] : ["daily_rate"];
+      for (const field of shown) {
+        if (form[field] === "") continue;
+        const value = Number(form[field]);
+        if (!Number.isFinite(value) || value < 0) return toast.error(`${FIELD_LABELS[field]} can't be negative.`);
+        payload[field] = value;
       }
     }
     onSave(payload);
