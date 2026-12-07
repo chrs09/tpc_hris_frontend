@@ -11,7 +11,6 @@ import { getPayrollGroups } from "../../api/payroll/payrollGroups";
 import { groupFor, isTripBasis } from "../../utils/payroll/payrollGroups";
 import PayrollDetailModal from "../../components/payroll/PayrollDetailModal";
 import {
-  approveOT,
   getOTApprovals,
   reverseOT,
 } from "../../api/payroll/overtimeApproval";
@@ -188,10 +187,6 @@ const PayrollList = () => {
   // period they fall in, to pre-fill the OT hours offered for HR's own
   // approval below instead of starting from raw attendance-detected hours.
   const [headApprovedOTRequests, setHeadApprovedOTRequests] = useState([]);
-  // Per-employee draft of the OT hours about to be submitted via Approve
-  // OT -- lets HR see the pre-filled (head-approved, if any) value and
-  // still edit it before approving. Cleared once approved.
-  const [otApprovalDrafts, setOtApprovalDrafts] = useState({});
   const [holidays, setHolidays] = useState([]);
   // SSS basis per payroll type (HRIS -> Government Contributions).
   const [sssBasis, setSssBasis] = useState({ Monthly: "basic", Daily: "basic", Weekly: "basic" });
@@ -1998,58 +1993,6 @@ const PayrollList = () => {
     paginatedItems: paginatedPayrollRows,
   } = usePagination(payrollRows, 20);
 
-  // The OT hours pre-filled for HR's own Approve OT step: whatever HR has
-  // already typed into the field for this employee, else the immediate
-  // head's approved hours (if any), else the raw attendance-detected
-  // hours -- HR can always overwrite this before clicking Approve.
-  const getOtApprovalDraft = (row) => {
-    const key = row.employee.id;
-    if (otApprovalDrafts[key] !== undefined) return otApprovalDrafts[key];
-    const defaultHours =
-      row.headApprovedOTHours > 0 ? row.headApprovedOTHours : row.otHours;
-    return defaultHours.toFixed(2);
-  };
-
-  const setOtApprovalDraft = (employeeId, value) => {
-    setOtApprovalDrafts((prev) => ({ ...prev, [employeeId]: value }));
-  };
-
-  const clearOtApprovalDraft = (employeeId) => {
-    setOtApprovalDrafts((prev) => {
-      const next = { ...prev };
-      delete next[employeeId];
-      return next;
-    });
-  };
-
-  const handleApproveOT = async (row) => {
-    try {
-      const approvedHours = Number(getOtApprovalDraft(row)) || 0;
-
-      await approveOT({
-        employee_id: row.employee.id,
-
-        cutoff_start: activePeriod.cutoffStart,
-
-        cutoff_end: activePeriod.cutoffEnd,
-
-        detected_ot_hours: row.otHours,
-
-        approved_ot_hours: approvedHours,
-
-        remarks:
-          row.headApprovedOTHours > 0
-            ? "Approved by HR (head-approved overtime request)"
-            : "Approved by HR",
-      });
-
-      clearOtApprovalDraft(row.employee.id);
-      await loadOTApprovals();
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   const handleReverseOT = async (row) => {
     try {
       await reverseOT({
@@ -3528,34 +3471,9 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
                             );
                           })()}
 
-                        {(row.otHours > 0 || row.headApprovedOTHours > 0) &&
-                        row.otStatus !== "Approved" ? (
-                          <div className="flex items-center gap-1">
-                            <input
-                              disabled={!payrollEditable}
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              className="w-16 rounded-lg border border-border px-2 py-1 text-xs"
-                              value={getOtApprovalDraft(row)}
-                              onChange={(e) =>
-                                setOtApprovalDraft(
-                                  row.employee.id,
-                                  e.target.value,
-                                )
-                              }
-                            />
-                            {payrollEditable && (
-                              <button
-                              className="px-3 py-1 rounded-lg bg-green-600 text-white text-xs"
-                              onClick={() => handleApproveOT(row)}
-                            >
-                              Approve OT
-                            </button>
-                            )}
-                          </div>
-                        ) : null}
-
+                        {/* No Approve OT here: OT is approved in Approvals ->
+                            Overtime (or per day in View Details). Reverse OT
+                            stays so an older HR figure can be cleared. */}
                         {row.otStatus === "Approved" ? (
                           (payrollEditable ? (
                             <button
