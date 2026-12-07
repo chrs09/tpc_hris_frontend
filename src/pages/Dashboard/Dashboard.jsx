@@ -58,7 +58,7 @@ import ExpenseCategories from "../Finance/ExpenseCategories";
 import CostCenters from "../Finance/CostCenters";
 import ExpenseParticulars from "../Finance/ExpenseParticulars";
 import ExpenseSummary from "../Finance/ExpenseSummary";
-import StockIssuance from "../Admin/StockIssuance";
+import StockIssuance from "../Finance/StockIssuance";
 import LoanAmortization from "../Finance/LoanAmortization";
 import CashAdvanceCorrections from "../Finance/CashAdvanceCorrections";
 import SettingsPage from "../Admin/SettingsPage";
@@ -227,7 +227,8 @@ const Dashboard = () => {
           <Route path="finance/cost-centers" element={<CostCenters />} />
           <Route path="finance/particulars" element={<ExpenseParticulars />} />
           <Route path="finance/expense-summary" element={<ExpenseSummary />} />
-          <Route path="admin/stock-issuance" element={<StockIssuance />} />
+          <Route path="finance/stock-issuance" element={<StockIssuance />} />
+          <Route path="admin/stock-issuance" element={<Navigate to="/dashboard/finance/stock-issuance" replace />} />
           <Route path="finance/loans" element={<LoanAmortization />} />
           <Route path="finance/ca-corrections" element={<CashAdvanceCorrections />} />
           {/* DRIVER */}

@@ -109,7 +109,7 @@ function ParticularForm({ value, categories, saving, onChange, onSave, onCancel 
 // parts, supplies) with their usual unit and expense category. The expense
 // form suggests these and fills a line's unit and charge from them; new
 // items can still be typed there. Stock items are kept by the stock keeper
-// and issued on Fleet Management -> Stock Issuance.
+// and issued on Finance -> Stock Issuance.
 export default function ExpenseParticulars() {
   const [items, setItems] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -200,7 +200,7 @@ export default function ExpenseParticulars() {
           <p className="mt-1 max-w-[70ch] text-sm text-fg-subtle">
             Common items on expense lines, with their usual unit and category. The expense form
             suggests these and still takes new items. Stock items go to{" "}
-            <Link to="/dashboard/admin/stock-issuance" className="font-medium text-primary hover:underline">
+            <Link to="/dashboard/finance/stock-issuance" className="font-medium text-primary hover:underline">
               Stock Issuance
             </Link>
             .

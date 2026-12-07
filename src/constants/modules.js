@@ -224,13 +224,6 @@ export const MODULE_GROUPS = [
         path: "/dashboard/admin/fuel-consumption",
       },
       {
-        // Stock items (auto parts...) kept by the stock keeper, issued to
-        // trucks (app/api/finance/stock_issuance.py).
-        key: "stock_issuance",
-        label: "Stock Issuance",
-        path: "/dashboard/admin/stock-issuance",
-      },
-      {
         // Base days per month for Truck Utilization.
         key: "utilization_settings",
         label: "Utilization Settings",
@@ -259,6 +252,15 @@ export const MODULE_GROUPS = [
         key: "expense_summary",
         label: "Expense Summary",
         path: "/dashboard/finance/expense-summary",
+      },
+      {
+        // Stock items (auto parts...) kept by the stock keeper, issued to
+        // trucks (app/api/finance/stock_issuance.py). Moved from Fleet
+        // Management; the old fleet_management.stock_issuance tick still
+        // works.
+        key: "stock_issuance",
+        label: "Stock Issuance",
+        path: "/dashboard/finance/stock-issuance",
       },
       {
         key: "finance_expenses",

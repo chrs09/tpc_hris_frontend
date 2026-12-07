@@ -68,7 +68,7 @@ export const getExpenseVehicles = async () => {
   return res.data;
 };
 
-// Fleet Management -> Stock Issuance (backend app/api/finance/stock_issuance.py).
+// Finance -> Stock Issuance (backend app/api/finance/stock_issuance.py).
 export const getStockItems = async () => (await api.get("/stock/items")).data;
 
 export const getStockItemHistory = async (particularId) =>
@@ -80,6 +80,18 @@ export const issueStock = async (payload) => (await api.post("/stock/issuances",
 
 export const voidStockIssuance = async (issuanceId, reason) =>
   (await api.post(`/stock/issuances/${issuanceId}/void`, { reason })).data;
+
+// { value_on_hand, issued_this_month, month_label, low_stock }
+export const getStockSummary = async () => (await api.get("/stock/summary")).data;
+
+// { number: "SI-0127" (likely next), reasons: [...] }
+export const getNextStockIssue = async () => (await api.get("/stock/next-number")).data;
+
+// Active employees for "Received by": [{ id, name, position }]
+export const getStockReceivers = async () => (await api.get("/stock/receivers")).data;
+
+export const setStockReorderLevel = async (particularId, reorderLevel) =>
+  (await api.patch(`/stock/items/${particularId}/reorder-level`, { reorder_level: reorderLevel })).data;
 
 // Finance -> Expense Summary (backend app/services/expense_summary.py):
 // one month ("YYYY-MM"; default this month).

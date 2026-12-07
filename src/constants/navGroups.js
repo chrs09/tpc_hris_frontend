@@ -375,13 +375,6 @@ export function getNavGroups(role) {
           moduleKey: "fleet_management.fuel_consumption",
         },
         {
-          // Stock items kept by the stock keeper, issued to trucks.
-          label: "Stock Issuance",
-          path: "/dashboard/admin/stock-issuance",
-          roles: ["superadmin"],
-          moduleKey: "fleet_management.stock_issuance",
-        },
-        {
           // Base days per month -- Truck Utilization's denominator.
           label: "Utilization Settings",
           path: "/dashboard/admin/utilization-settings",
@@ -470,6 +463,15 @@ export function getNavGroups(role) {
           path: "/dashboard/finance/cost-centers",
           roles: ["superadmin"],
           moduleKey: "finance.cost_centers",
+        },
+        {
+          // Stock items kept by the stock keeper, issued to trucks at
+          // average cost. Moved from Fleet Management (that tick still
+          // works).
+          label: "Stock Issuance",
+          path: "/dashboard/finance/stock-issuance",
+          roles: ["superadmin"],
+          moduleKey: ["finance.stock_issuance", "fleet_management.stock_issuance"],
         },
         {
           // Common items on expense lines (unit, category, stock item).
