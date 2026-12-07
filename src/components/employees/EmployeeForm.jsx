@@ -119,7 +119,6 @@ export default function EmployeeForm({
   // Pay: superadmin, the "View pay" tick, or your own record. Only a
   // superadmin enters it.
   const showsPay = isSuperAdmin || Boolean(access?.can_view_pay);
-  const payEditable = jobEditable && isSuperAdmin;
   const govMasked = ["sss", "philhealth", "pagibig", "tin"].some((f) =>
     isMasked(formData[f]),
   );
@@ -134,6 +133,7 @@ export default function EmployeeForm({
   // Department, position, pay and schedule of an existing employee change
   // only in Work History (with an effective date); a new employee sets them here.
   const jobEditable = isEditing && !employee?.id;
+  const payEditable = jobEditable && isSuperAdmin;
 
   const handleEducationChange = (index, field, value) => {
     const updated = [...educationRecords];
