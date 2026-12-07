@@ -50,6 +50,11 @@ export const MODULE_GROUPS = [
         label: "Government Contributions",
         path: "/dashboard/government-contributions",
       },
+      // Confidential data, not pages (backend app/services/confidential.py).
+      // Everyone always sees their own.
+      { key: "reveal_ids", label: "Reveal bank and ID numbers (each reveal is logged)" },
+      { key: "view_pay", label: "View pay (rates, salaries)" },
+      { key: "view_personal", label: "View personal data (birthday, address, family, contacts)" },
     ],
   },
   {

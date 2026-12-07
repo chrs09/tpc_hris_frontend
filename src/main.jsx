@@ -5,6 +5,10 @@ import "./index.css";
 import "leaflet/dist/leaflet.css";
 import App from "./App.jsx";
 import { ThemeProvider } from "./context/ThemeContext.jsx";
+import { installFileLinkRefresh } from "./utils/fileLinks";
+
+// Uploaded files have links that expire; swap in fresh ones when needed.
+installFileLinkRefresh();
 
 /* Remove old service workers */
 if ("serviceWorker" in navigator) {

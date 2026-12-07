@@ -625,6 +625,12 @@ export function getNavGroups(role) {
           roles: ["superadmin"],
         },
         {
+          // Superadmin only -- every reveal of a full bank / ID number.
+          label: "Confidential Views",
+          path: "/dashboard/confidential-views",
+          roles: ["superadmin"],
+        },
+        {
           label: "Settings",
           path: "/dashboard/settings",
           roles: ["superadmin"],

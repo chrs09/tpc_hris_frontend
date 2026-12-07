@@ -38,3 +38,13 @@ export const bulkUpdateGovContributions = async (employeeIds, flag, value) => {
   });
   return res.data;
 };
+
+// The numbers are encrypted and shown masked, so searching by number is
+// done on the server: ids of employees whose SSS / PhilHealth / Pag-IBIG /
+// TIN contains these digits (4 or more).
+export const searchGovNumbers = async (digits, includeInactive = false) =>
+  (
+    await api.get("/government-contributions/search-numbers", {
+      params: { q: digits, include_inactive: includeInactive },
+    })
+  ).data.employee_ids;

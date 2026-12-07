@@ -12,6 +12,8 @@ import {
   schoolYearOptions,
 } from "../../utils/onboarding/constants";
 import DateInput from "../ui/datePicker/DateInput";
+import RevealButton, { MaskedNotice } from "../confidential/RevealButton";
+import { isMasked } from "../../api/confidential";
 
 const getFileUrl = (filePath) => {
   if (!filePath) return "";
@@ -108,6 +110,27 @@ export default function EmployeeForm({
   const isDriver = DRIVER_DEPARTMENTS.includes(formData.department);
 
   const isSuperAdmin = localStorage.getItem("role") === "superadmin";
+
+  // Confidential data (backend app/services/confidential.py): what this
+  // viewer may see on this record. A new employee (no record yet) or an
+  // old response without `access` shows everything as before.
+  const access = employee?.access;
+  const hidesPersonal = Boolean(access && !access.can_view_personal);
+  // Pay: superadmin, the "View pay" tick, or your own record. Only a
+  // superadmin enters it.
+  const showsPay = isSuperAdmin || Boolean(access?.can_view_pay);
+  const payEditable = jobEditable && isSuperAdmin;
+  const govMasked = ["sss", "philhealth", "pagibig", "tin"].some((f) =>
+    isMasked(formData[f]),
+  );
+  const bankMasked = ["account_name", "account_number"].some((f) =>
+    isMasked(formData[f]),
+  );
+  // Revealed numbers go into the form, so saving keeps them unchanged.
+  const fillRevealed = (mapping) => (values) =>
+    Object.entries(mapping).forEach(([formField, valueField]) =>
+      handleChange(formField, values[valueField] ?? ""),
+    );
   // Department, position, pay and schedule of an existing employee change
   // only in Work History (with an effective date); a new employee sets them here.
   const jobEditable = isEditing && !employee?.id;
@@ -188,7 +211,9 @@ export default function EmployeeForm({
       {/* ================= BASIC ================= */}
       {activeTab === "basic" && (
         <>
-          <div className={`flex items-center gap-6 mb-6 ${hideProfileHeader ? "hidden" : ""}`}>
+          <div
+            className={`flex items-center gap-6 mb-6 ${hideProfileHeader ? "hidden" : ""}`}
+          >
             <img
               src={
                 formData.profile_image?.startsWith("blob:")
@@ -324,14 +349,14 @@ export default function EmployeeForm({
               error={errors.position}
               required
             />
-            {isSuperAdmin && formData.payroll_type === "Monthly" ? (
+            {showsPay && formData.payroll_type === "Monthly" ? (
               <>
                 <EditableField
                   label="Monthly Basic"
                   field="monthly_basic"
                   value={formData.monthly_basic}
                   type="number"
-                  isEditing={jobEditable}
+                  isEditing={payEditable}
                   onChange={handleChange}
                 />
                 <EditableField
@@ -339,7 +364,7 @@ export default function EmployeeForm({
                   field="monthly_allow"
                   value={formData.monthly_allow}
                   type="number"
-                  isEditing={jobEditable}
+                  isEditing={payEditable}
                   onChange={handleChange}
                 />
                 <div className="space-y-1">
@@ -360,13 +385,13 @@ export default function EmployeeForm({
                 </div>
               </>
             ) : (
-              isSuperAdmin && (
+              showsPay && (
                 <EditableField
                   label="Daily Rate"
                   field="daily_rate"
                   value={formData.daily_rate}
                   type="number"
-                  isEditing={jobEditable}
+                  isEditing={payEditable}
                   onChange={handleChange}
                 />
               )
@@ -471,143 +496,154 @@ export default function EmployeeForm({
       {/* ================= PERSONAL ================= */}
       {activeTab === "personal" && (
         <>
-          <Section title="Personal Information">
-            <EditableField
-              label="Birthday"
-              field="birthday"
-              value={formData.birthday}
-              type="date"
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Birthplace"
-              field="birthplace"
-              value={formData.birthplace}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Civil Status"
-              field="civil_status"
-              value={formData.civil_status}
-              isEditing={isEditing}
-              onChange={handleChange}
-              options={civilStatusOptions}
-            />
-            <EditableField
-              label="Gender"
-              field="gender"
-              value={formData.gender}
-              isEditing={isEditing}
-              onChange={handleChange}
-              options={genderOptions}
-            />
-            <EditableField
-              label="Citizenship"
-              field="citizenship"
-              value={formData.citizenship}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Religion"
-              field="religion"
-              value={formData.religion}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Height"
-              field="height"
-              value={formData.height}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Weight"
-              field="weight"
-              value={formData.weight}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Language"
-              field="language"
-              value={formData.language}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Contact Number"
-              field="contact_number"
-              value={formData.contact_number}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Current Address"
-              field="current_address"
-              value={formData.current_address}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Provincial Address"
-              field="provincial_address"
-              value={formData.provincial_address}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-          </Section>
+          {hidesPersonal && (
+            <p className="rounded-lg bg-surface-hover px-3 py-2 text-sm text-fg-muted">
+              Personal details, family, emergency contact and character
+              references are hidden. They need the "View personal data" tick on
+              the Org Chart.
+            </p>
+          )}
+          {!hidesPersonal && (
+            <>
+              <Section title="Personal Information">
+                <EditableField
+                  label="Birthday"
+                  field="birthday"
+                  value={formData.birthday}
+                  type="date"
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Birthplace"
+                  field="birthplace"
+                  value={formData.birthplace}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Civil Status"
+                  field="civil_status"
+                  value={formData.civil_status}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                  options={civilStatusOptions}
+                />
+                <EditableField
+                  label="Gender"
+                  field="gender"
+                  value={formData.gender}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                  options={genderOptions}
+                />
+                <EditableField
+                  label="Citizenship"
+                  field="citizenship"
+                  value={formData.citizenship}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Religion"
+                  field="religion"
+                  value={formData.religion}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Height"
+                  field="height"
+                  value={formData.height}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Weight"
+                  field="weight"
+                  value={formData.weight}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Language"
+                  field="language"
+                  value={formData.language}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Contact Number"
+                  field="contact_number"
+                  value={formData.contact_number}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Current Address"
+                  field="current_address"
+                  value={formData.current_address}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Provincial Address"
+                  field="provincial_address"
+                  value={formData.provincial_address}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+              </Section>
 
-          <Section title="Family Information">
-            <EditableField
-              label="Spouse"
-              field="spouse"
-              value={formData.spouse}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Father Name"
-              field="father_name"
-              value={formData.father_name}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Mother Name"
-              field="mother_name"
-              value={formData.mother_name}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-          </Section>
+              <Section title="Family Information">
+                <EditableField
+                  label="Spouse"
+                  field="spouse"
+                  value={formData.spouse}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Father Name"
+                  field="father_name"
+                  value={formData.father_name}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Mother Name"
+                  field="mother_name"
+                  value={formData.mother_name}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+              </Section>
 
-          <Section title="Emergency Contact">
-            <EditableField
-              label="Contact Name"
-              field="emergency_contact_name"
-              value={formData.emergency_contact_name}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Contact Number"
-              field="emergency_contact_number"
-              value={formData.emergency_contact_number}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-            <EditableField
-              label="Relationship"
-              field="emergency_relationship"
-              value={formData.emergency_relationship}
-              isEditing={isEditing}
-              onChange={handleChange}
-            />
-          </Section>
+              <Section title="Emergency Contact">
+                <EditableField
+                  label="Contact Name"
+                  field="emergency_contact_name"
+                  value={formData.emergency_contact_name}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Contact Number"
+                  field="emergency_contact_number"
+                  value={formData.emergency_contact_number}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+                <EditableField
+                  label="Relationship"
+                  field="emergency_relationship"
+                  value={formData.emergency_relationship}
+                  isEditing={isEditing}
+                  onChange={handleChange}
+                />
+              </Section>
+            </>
+          )}
 
           <DynamicSection
             title="Education"
@@ -739,64 +775,85 @@ export default function EmployeeForm({
             ))}
           </DynamicSection>
 
-          <DynamicSection
-            title="Character Reference"
-            buttonLabel="Add Reference"
-            isEditing={isEditing && characterReferences.length < 3}
-            onAdd={addReference}
-            emptyMessage="No character references yet."
-          >
-            {characterReferences.map((record, index) => (
-              <CardBlock
-                key={index}
-                title={`Reference ${index + 1}`}
-                isEditing={isEditing}
-                onRemove={() => removeReference(index)}
-              >
-                <EditableArrayField
-                  label="Reference Name"
-                  value={record.name}
+          {!hidesPersonal && (
+            <DynamicSection
+              title="Character Reference"
+              buttonLabel="Add Reference"
+              isEditing={isEditing && characterReferences.length < 3}
+              onAdd={addReference}
+              emptyMessage="No character references yet."
+            >
+              {characterReferences.map((record, index) => (
+                <CardBlock
+                  key={index}
+                  title={`Reference ${index + 1}`}
                   isEditing={isEditing}
-                  onChange={(value) =>
-                    handleReferenceChange(index, "name", value)
-                  }
-                />
+                  onRemove={() => removeReference(index)}
+                >
+                  <EditableArrayField
+                    label="Reference Name"
+                    value={record.name}
+                    isEditing={isEditing}
+                    onChange={(value) =>
+                      handleReferenceChange(index, "name", value)
+                    }
+                  />
 
-                <EditableArrayField
-                  label="Position"
-                  value={record.position}
-                  isEditing={isEditing}
-                  onChange={(value) =>
-                    handleReferenceChange(index, "position", value)
-                  }
-                />
+                  <EditableArrayField
+                    label="Position"
+                    value={record.position}
+                    isEditing={isEditing}
+                    onChange={(value) =>
+                      handleReferenceChange(index, "position", value)
+                    }
+                  />
 
-                <EditableArrayField
-                  label="Address"
-                  value={record.address}
-                  isEditing={isEditing}
-                  onChange={(value) =>
-                    handleReferenceChange(index, "address", value)
-                  }
-                />
+                  <EditableArrayField
+                    label="Address"
+                    value={record.address}
+                    isEditing={isEditing}
+                    onChange={(value) =>
+                      handleReferenceChange(index, "address", value)
+                    }
+                  />
 
-                <EditableArrayField
-                  label="Contact"
-                  value={record.contact}
-                  isEditing={isEditing}
-                  onChange={(value) =>
-                    handleReferenceChange(index, "contact", value)
-                  }
-                />
-              </CardBlock>
-            ))}
-          </DynamicSection>
+                  <EditableArrayField
+                    label="Contact"
+                    value={record.contact}
+                    isEditing={isEditing}
+                    onChange={(value) =>
+                      handleReferenceChange(index, "contact", value)
+                    }
+                  />
+                </CardBlock>
+              ))}
+            </DynamicSection>
+          )}
         </>
       )}
 
       {/* ================= GOVERNMENT ================= */}
       {activeTab === "government" && (
         <>
+          {govMasked && employee?.id && (
+            <MaskedNotice
+              canReveal={access?.can_reveal_ids}
+              isEditing={isEditing}
+            >
+              <RevealButton
+                subjectType="employee"
+                subjectId={employee.id}
+                what="government"
+                source="Employee Details"
+                onRevealed={fillRevealed({
+                  sss: "sss_number",
+                  philhealth: "philhealth_number",
+                  pagibig: "pagibig_number",
+                  tin: "tin_number",
+                })}
+              />
+            </MaskedNotice>
+          )}
           <Section title="Government Information">
             <EditableField
               label="SSS Number"
@@ -884,14 +941,30 @@ export default function EmployeeForm({
 
           <div className="space-y-4">
             <div className="border-b border-border pb-1">
-              <h3 className="text-lg font-semibold text-fg">
-                Bank Details
-              </h3>
+              <h3 className="text-lg font-semibold text-fg">Bank Details</h3>
 
               <p className="text-sm text-fg-subtle mt-1">
                 Employee payroll and banking information.
               </p>
             </div>
+
+            {bankMasked && employee?.id && (
+              <MaskedNotice
+                canReveal={access?.can_reveal_ids}
+                isEditing={isEditing}
+              >
+                <RevealButton
+                  subjectType="employee"
+                  subjectId={employee.id}
+                  what="bank"
+                  source="Employee Details"
+                  onRevealed={fillRevealed({
+                    account_name: "account_name",
+                    account_number: "account_number",
+                  })}
+                />
+              </MaskedNotice>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <EditableField
@@ -1401,7 +1474,9 @@ function ExpiryBadge({ date, hasFile }) {
         ? "bg-warning/15 text-warning"
         : "bg-surface-hover text-fg-muted";
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>
+    <span
+      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}
+    >
       {daysLeft < 0 ? `Expired ${text}` : `Expires ${text}`}
     </span>
   );
@@ -1422,7 +1497,10 @@ function FilePreview({
   // Expiry (HR Dashboard -> Nearing expiry). Not for the profile photo.
   const canExpire = documentType !== "PROFILE_IMAGE";
   const expiries = formData?.document_expiries || {};
-  const expiry = expiries[documentType] || { has_expiry: false, expiry_date: null };
+  const expiry = expiries[documentType] || {
+    has_expiry: false,
+    expiry_date: null,
+  };
   const setExpiry = (patch) =>
     onExpiryChange?.("document_expiries", {
       ...expiries,
@@ -1538,7 +1616,9 @@ function FilePreview({
             )}
           </div>
         ) : (
-          expiry.has_expiry && <ExpiryBadge date={expiry.expiry_date} hasFile={Boolean(fileUrl)} />
+          expiry.has_expiry && (
+            <ExpiryBadge date={expiry.expiry_date} hasFile={Boolean(fileUrl)} />
+          )
         ))}
 
       {showHistory && (

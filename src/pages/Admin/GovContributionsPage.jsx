@@ -12,8 +12,12 @@ import {
   getGovNumberHistory,
   getSssBasis,
   saveSssBasis,
+  searchGovNumbers,
   updateGovContribution,
 } from "../../api/govContributions";
+import { isMasked } from "../../api/confidential";
+import RevealButton from "../../components/confidential/RevealButton";
+import useCanReveal from "../../hooks/useCanReveal";
 
 // Every change of one employee's SSS / PhilHealth / Pag-IBIG / TIN.
 function NumberHistoryModal({ row, onClose }) {
@@ -169,6 +173,22 @@ export default function GovContributionsPage() {
   const [saving, setSaving] = useState({}); // `${id}:${field}` -> true
   const [drafts, setDrafts] = useState({}); // `${id}:${number}` -> text
   const [historyRow, setHistoryRow] = useState(null);
+  // Numbers come masked (••••1234). Revealed ones: id -> {field: number}.
+  const canReveal = useCanReveal();
+  const [revealed, setRevealed] = useState({});
+  // The numbers are encrypted, so a search with 4+ digits is matched on
+  // the server: {query, ids} of employees whose number contains them.
+  const [numberMatches, setNumberMatches] = useState({ query: "", ids: new Set() });
+  const searchDigits = search.replace(/\D/g, "");
+  useEffect(() => {
+    if (searchDigits.length < 4) return undefined;
+    const timer = setTimeout(() => {
+      searchGovNumbers(searchDigits)
+        .then((ids) => setNumberMatches({ query: searchDigits, ids: new Set(ids) }))
+        .catch(() => setNumberMatches({ query: searchDigits, ids: new Set() }));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchDigits]);
 
   useEffect(() => {
     getGovContributions()
@@ -195,9 +215,12 @@ export default function GovContributionsPage() {
           (department === "All" || (r.department || "No department") === department) &&
           (missing === "all" ||
             CONTRIBUTIONS.some((c) => r[c.flag] && !(r[c.number] || "").trim())) &&
-          matchesSearch(search, r.name, r.department, r.position, ...CONTRIBUTIONS.map((c) => r[c.number])),
+          (matchesSearch(search, r.name, r.department, r.position) ||
+            (searchDigits.length >= 4 &&
+              numberMatches.query === searchDigits &&
+              numberMatches.ids.has(r.employee_id))),
       ),
-    [rows, department, missing, search],
+    [rows, department, missing, search, searchDigits, numberMatches],
   );
 
   const replaceRow = (updated) =>
@@ -231,7 +254,8 @@ export default function GovContributionsPage() {
       delete next[key];
       return next;
     });
-    if ((text || "").trim() === (row[field] || "")) return;
+    const current = revealed[row.employee_id]?.[field] ?? row[field] ?? "";
+    if ((text || "").trim() === current || isMasked(text)) return;
     save(row, field, text.trim());
   };
 
@@ -304,7 +328,11 @@ export default function GovContributionsPage() {
             </button>
           ))}
         </div>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search name, department, number..." />
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search name, department, number (4+ digits)..."
+        />
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
@@ -363,11 +391,26 @@ export default function GovContributionsPage() {
                     >
                       <History size={12} /> History
                     </button>
+                    {canReveal &&
+                      !revealed[row.employee_id] &&
+                      CONTRIBUTIONS.some((c) => isMasked(row[c.number])) && (
+                        <RevealButton
+                          className="mt-1 ml-2"
+                          subjectType="employee"
+                          subjectId={row.employee_id}
+                          what="government"
+                          source="Government Contributions"
+                          onRevealed={(values) =>
+                            setRevealed((prev) => ({ ...prev, [row.employee_id]: values }))
+                          }
+                        />
+                      )}
                   </td>
                   <td className="px-4 py-3 text-xs text-fg-muted">{row.payroll_type || "—"}</td>
                   {CONTRIBUTIONS.map((c) => {
                     const numberKey = `${row.employee_id}:${c.number}`;
-                    const number = drafts[numberKey] ?? row[c.number] ?? "";
+                    const number =
+                      drafts[numberKey] ?? revealed[row.employee_id]?.[c.number] ?? row[c.number] ?? "";
                     const noNumber = row[c.flag] && !(row[c.number] || "").trim();
                     return (
                       <td key={c.flag} className="px-4 py-3">

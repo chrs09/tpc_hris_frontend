@@ -10,6 +10,7 @@ import {
 import { usePageCanEdit } from "../../hooks/usePageCanEdit";
 import { confirmDialog } from "../ui/dialog/dialogService";
 import DateInput from "../ui/datePicker/DateInput";
+import { openFileLink } from "../../utils/fileLinks";
 
 // 201 -> Inactive Employee Details: date clearance completed and the
 // scanned resignation letter, clearance and waiver & quitclaim (images or
@@ -177,7 +178,7 @@ export default function SeparationDetails({ employeeId }) {
                         type="button"
                         onClick={() =>
                           isPdf(doc.file_url)
-                            ? window.open(doc.file_url, "_blank", "noopener")
+                            ? openFileLink(doc.file_url)
                             : setViewing({ ...doc, label, page: index + 1 })
                         }
                         title={`${label} ${index + 1}`}

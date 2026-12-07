@@ -199,7 +199,10 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
   const [data, setData] = useState(null);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
-  const showRates = localStorage.getItem("role") === "superadmin";
+  // Rates: seen by superadmin and the "View pay" tick (or your own
+  // record); entered by a superadmin only.
+  const isSuperAdmin = localStorage.getItem("role") === "superadmin";
+  const showRates = isSuperAdmin || Boolean(employee.access?.can_view_pay);
 
   useEffect(() => {
     getJobHistory(employee.id)
@@ -283,7 +286,7 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
         <ChangeForm
           current={data.current}
           scheduleTemplates={scheduleTemplates}
-          showRates={showRates}
+          showRates={isSuperAdmin}
           saving={saving}
           onCancel={() => setAdding(false)}
           onSave={save}

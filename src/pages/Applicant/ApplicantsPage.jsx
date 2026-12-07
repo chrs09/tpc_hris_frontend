@@ -16,6 +16,9 @@ import DefaultThumbnail from "../../assets/logo/default/default-profile.jpg";
 import { alertDialog } from "../../components/ui/dialog/dialogService";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import SearchSelect from "../../components/SearchSelect";
+import RevealButton from "../../components/confidential/RevealButton";
+import useCanReveal from "../../hooks/useCanReveal";
+import { isMasked } from "../../api/confidential";
 import FixAndSubmitModal from "../../components/applicants/FixAndSubmitModal";
 import { usePageCanEdit } from "../../hooks/usePageCanEdit";
 import ViewToggle from "../../components/ui/viewToggle/ViewToggle";
@@ -1153,15 +1156,35 @@ function OnboardingReviewModal({
   const [editingBirthday, setEditingBirthday] = useState(false);
   const [birthdayDraft, setBirthdayDraft] = useState("");
   const [savingBirthday, setSavingBirthday] = useState(false);
+  // Bank and ID numbers come masked (••••1234); Reveal (logged) shows
+  // them: {government: {...}, bank: {...}}.
+  const canReveal = useCanReveal();
+  const [revealed, setRevealed] = useState({});
 
   useEffect(() => {
     setEditingBirthday(false);
+    setRevealed({});
   }, [data?.applicant?.id]);
 
   if (!isOpen) return null;
 
   const applicant = data?.applicant;
-  const onboarding = data?.onboarding;
+  const onboarding = data?.onboarding
+    ? { ...data.onboarding, ...revealed.government, ...revealed.bank }
+    : data?.onboarding;
+  const revealFor = (what, fields) =>
+    canReveal &&
+    applicant?.id &&
+    !revealed[what] &&
+    fields.some((f) => isMasked(onboarding?.[f])) ? (
+      <RevealButton
+        subjectType="applicant"
+        subjectId={applicant.id}
+        what={what}
+        source="Applicants"
+        onRevealed={(values) => setRevealed((prev) => ({ ...prev, [what]: values }))}
+      />
+    ) : null;
 
   const startEditBirthday = () => {
     setBirthdayDraft(
@@ -1572,9 +1595,10 @@ function OnboardingReviewModal({
             </div>
 
             <div className="rounded-3xl border border-border bg-surface p-5 shadow-sm">
-              <h3 className="mb-4 text-lg font-bold text-fg">
-                Government Information
-              </h3>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <h3 className="text-lg font-bold text-fg">Government Information</h3>
+                {revealFor("government", ["sss", "philhealth", "pagibig", "tin"])}
+              </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <InfoCard label="SSS" value={renderValue(onboarding.sss)} />
@@ -1653,7 +1677,10 @@ function OnboardingReviewModal({
             </div>
 
             <div className="rounded-3xl border border-border bg-surface p-5 shadow-sm">
-              <h3 className="mb-4 text-lg font-bold text-fg">Bank Details</h3>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <h3 className="text-lg font-bold text-fg">Bank Details</h3>
+                {revealFor("bank", ["account_name", "account_number"])}
+              </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <InfoCard label="Bank" value={renderValue(onboarding.bank_type)} />
