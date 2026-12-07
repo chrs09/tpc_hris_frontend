@@ -12,8 +12,19 @@ import {
   schoolYearOptions,
 } from "../../utils/onboarding/constants";
 import DateInput from "../ui/datePicker/DateInput";
-import RevealButton, { MaskedNotice } from "../confidential/RevealButton";
-import { isMasked } from "../../api/confidential";
+import { MaskToggle } from "../confidential/RevealButton";
+import toast from "react-hot-toast";
+import { isMasked, revealConfidential } from "../../api/confidential";
+
+// Masked form fields -> the reveal group and the backend's field name.
+const MASKED_FIELDS = {
+  sss: { what: "government", apiField: "sss_number" },
+  philhealth: { what: "government", apiField: "philhealth_number" },
+  pagibig: { what: "government", apiField: "pagibig_number" },
+  tin: { what: "government", apiField: "tin_number" },
+  account_name: { what: "bank", apiField: "account_name" },
+  account_number: { what: "bank", apiField: "account_number" },
+};
 
 const getFileUrl = (filePath) => {
   if (!filePath) return "";
@@ -119,40 +130,60 @@ export default function EmployeeForm({
   // Pay: superadmin, the "View pay" tick, or your own record. Only a
   // superadmin enters it.
   const showsPay = isSuperAdmin || Boolean(access?.can_view_pay);
-  // Revealed numbers are kept here: in view mode the drawer shows a fresh
-  // copy of the record (and My Profile ignores handleChange), so they'd
-  // otherwise never appear. A revealed value shows wherever the field is
-  // still masked; a newly typed number wins.
+  // Masked numbers (••••1234) each get an eye: it fetches just that number
+  // (logged on Confidential Views) and shows / hides it. Fetched numbers
+  // are kept for this employee, so hiding and showing again isn't
+  // re-logged; opening another employee starts masked. Saving a value
+  // that's still masked keeps the stored one, and a typed number wins.
   const [revealed, setRevealed] = useState({});
+  const [unmasked, setUnmasked] = useState({});
+  const [revealBusy, setRevealBusy] = useState(null);
   const [revealedFor, setRevealedFor] = useState(employee?.id);
   if (revealedFor !== employee?.id) {
     setRevealedFor(employee?.id);
     setRevealed({});
+    setUnmasked({});
   }
   const shownValue = (field) =>
-    isMasked(formData[field]) && revealed[field] != null
+    isMasked(formData[field]) && unmasked[field] && revealed[field] != null
       ? revealed[field]
       : formData[field];
-  const govMasked = ["sss", "philhealth", "pagibig", "tin"].some((f) =>
-    isMasked(shownValue(f)),
-  );
-  const bankMasked = ["account_name", "account_number"].some((f) =>
-    isMasked(shownValue(f)),
-  );
-  // Revealed numbers also go into the form while editing; saving a still
-  // masked value keeps the stored one anyway.
-  const fillRevealed = (mapping) => (values) => {
-    const next = {};
-    Object.entries(mapping).forEach(([formField, valueField]) => {
-      next[formField] = values[valueField] ?? "";
-    });
-    setRevealed((prev) => ({ ...prev, ...next }));
-    if (isEditing) {
-      Object.entries(next).forEach(([f, v]) => {
-        if (isMasked(formData[f])) handleChange(f, v);
-      });
+  const toggleMask = async (field) => {
+    if (unmasked[field]) {
+      setUnmasked((prev) => ({ ...prev, [field]: false }));
+      return;
     }
+    if (revealed[field] == null) {
+      const { what, apiField } = MASKED_FIELDS[field];
+      setRevealBusy(field);
+      try {
+        const values = await revealConfidential({
+          subjectType: "employee",
+          subjectId: employee.id,
+          what,
+          field: apiField,
+          source: "Employee Details",
+        });
+        setRevealed((prev) => ({ ...prev, [field]: values[apiField] ?? "" }));
+      } catch (err) {
+        toast.error(err?.response?.data?.detail || "Couldn't show the number.");
+        return;
+      } finally {
+        setRevealBusy(null);
+      }
+    }
+    setUnmasked((prev) => ({ ...prev, [field]: true }));
   };
+  // The eye for a field, only while it's masked and the viewer may reveal.
+  const maskToggle = (field, label) =>
+    employee?.id && access?.can_reveal_ids && isMasked(formData[field]) ? (
+      <MaskToggle
+        label={label}
+        shown={Boolean(unmasked[field])}
+        busy={revealBusy === field}
+        onClick={() => toggleMask(field)}
+      />
+    ) : null;
   // Department, position, pay and schedule of an existing employee change
   // only in Work History (with an effective date); a new employee sets them here.
   const jobEditable = isEditing && !employee?.id;
@@ -858,30 +889,12 @@ export default function EmployeeForm({
       {/* ================= GOVERNMENT ================= */}
       {activeTab === "government" && (
         <>
-          {govMasked && employee?.id && (
-            <MaskedNotice
-              canReveal={access?.can_reveal_ids}
-              isEditing={isEditing}
-            >
-              <RevealButton
-                subjectType="employee"
-                subjectId={employee.id}
-                what="government"
-                source="Employee Details"
-                onRevealed={fillRevealed({
-                  sss: "sss_number",
-                  philhealth: "philhealth_number",
-                  pagibig: "pagibig_number",
-                  tin: "tin_number",
-                })}
-              />
-            </MaskedNotice>
-          )}
           <Section title="Government Information">
             <EditableField
               label="SSS Number"
               field="sss"
               value={shownValue("sss")}
+              labelAction={maskToggle("sss", "SSS Number")}
               isEditing={isEditing}
               onChange={handleChange}
             />
@@ -890,6 +903,7 @@ export default function EmployeeForm({
               label="PhilHealth Number"
               field="philhealth"
               value={shownValue("philhealth")}
+              labelAction={maskToggle("philhealth", "PhilHealth Number")}
               isEditing={isEditing}
               onChange={handleChange}
             />
@@ -898,6 +912,7 @@ export default function EmployeeForm({
               label="Pag-IBIG Number"
               field="pagibig"
               value={shownValue("pagibig")}
+              labelAction={maskToggle("pagibig", "Pag-IBIG Number")}
               isEditing={isEditing}
               onChange={handleChange}
             />
@@ -906,6 +921,7 @@ export default function EmployeeForm({
               label="TIN Number"
               field="tin"
               value={shownValue("tin")}
+              labelAction={maskToggle("tin", "TIN Number")}
               isEditing={isEditing}
               onChange={handleChange}
             />
@@ -971,23 +987,6 @@ export default function EmployeeForm({
               </p>
             </div>
 
-            {bankMasked && employee?.id && (
-              <MaskedNotice
-                canReveal={access?.can_reveal_ids}
-                isEditing={isEditing}
-              >
-                <RevealButton
-                  subjectType="employee"
-                  subjectId={employee.id}
-                  what="bank"
-                  source="Employee Details"
-                  onRevealed={fillRevealed({
-                    account_name: "account_name",
-                    account_number: "account_number",
-                  })}
-                />
-              </MaskedNotice>
-            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <EditableField
@@ -1003,6 +1002,7 @@ export default function EmployeeForm({
                 label="Account Name"
                 field="account_name"
                 value={shownValue("account_name")}
+              labelAction={maskToggle("account_name", "Account Name")}
                 isEditing={isEditing}
                 onChange={handleChange}
               />
@@ -1011,6 +1011,7 @@ export default function EmployeeForm({
                 label="Account Number"
                 field="account_number"
                 value={shownValue("account_number")}
+              labelAction={maskToggle("account_number", "Account Number")}
                 isEditing={isEditing}
                 onChange={handleChange}
               />
@@ -1400,6 +1401,7 @@ function EditableField({
   options = null,
   error,
   required = false,
+  labelAction = null,
 }) {
   const isSelect = Array.isArray(options) && options.length > 0;
 
@@ -1425,6 +1427,7 @@ function EditableField({
         {label}
 
         {required && <span className="text-danger ml-1">*</span>}
+        {labelAction}
       </label>
 
       {isEditing ? (

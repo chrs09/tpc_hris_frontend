@@ -10,7 +10,20 @@ import { matchesSearch } from "../../utils/search";
 // bank account or SSS / PhilHealth / Pag-IBIG / TIN number -- who, whose,
 // what, where and when (backend app/api/confidential.py). People seeing
 // their own numbers aren't listed.
-const WHAT_LABELS = { bank: "Bank account", government: "Government IDs" };
+const WHAT_LABELS = {
+  bank: "Bank account",
+  government: "Government IDs",
+  sss_number: "SSS number",
+  philhealth_number: "PhilHealth number",
+  pagibig_number: "Pag-IBIG number",
+  tin_number: "TIN",
+  account_name: "Bank account name",
+  account_number: "Bank account number",
+  sss: "SSS number",
+  philhealth: "PhilHealth number",
+  pagibig: "Pag-IBIG number",
+  tin: "TIN",
+};
 
 const formatTime = (value) =>
   value

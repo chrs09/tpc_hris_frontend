@@ -5,15 +5,17 @@ import api from "./services/api";
 // tick (and everyone for their own record) can reveal them. Each reveal
 // is logged.
 
-// subjectType: "employee" | "applicant"; what: "bank" | "government".
+// subjectType: "employee" | "applicant"; what: "bank" | "government";
+// field (optional): just one number, e.g. "sss_number".
 // Returns { field: full value }.
-export const revealConfidential = async ({ subjectType, subjectId, what, source }) =>
+export const revealConfidential = async ({ subjectType, subjectId, what, source, field }) =>
   (
     await api.post("/confidential/reveal", {
       subject_type: subjectType,
       subject_id: subjectId,
       what,
       source,
+      field,
     })
   ).data.values;
 

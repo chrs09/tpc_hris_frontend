@@ -1,6 +1,6 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Eye } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { revealConfidential } from "../../api/confidential";
 
 // Shows the full bank / ID numbers behind a masked "••••1234" (backend
@@ -30,6 +30,23 @@ export default function RevealButton({ subjectType, subjectId, what, source, onR
     >
       <Eye size={14} />
       {busy ? "Revealing..." : "Reveal"}
+    </button>
+  );
+}
+
+// The eye beside one masked number: show / hide just that number.
+export function MaskToggle({ shown, busy, onClick, label }) {
+  const Icon = busy ? Loader2 : shown ? EyeOff : Eye;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      title={shown ? `Hide ${label}` : `Show ${label} (logged)`}
+      aria-label={shown ? `Hide ${label}` : `Show ${label}`}
+      className="ml-1.5 inline-flex items-center rounded p-0.5 align-middle text-fg-subtle hover:bg-surface-hover hover:text-fg disabled:opacity-60"
+    >
+      <Icon size={15} className={busy ? "animate-spin" : ""} />
     </button>
   );
 }
