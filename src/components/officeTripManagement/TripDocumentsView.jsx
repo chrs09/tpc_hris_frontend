@@ -13,38 +13,11 @@ import usePagination from "../../hooks/usePagination";
 import { downloadBlockedReason } from "../../utils/downloadLimit";
 import { exportTripDocumentsExcel } from "../../utils/trips/tripDocumentsExcel";
 import { Link } from "react-router-dom";
-import { tripStage } from "../../utils/trips/tripStage";
+import TripNowAt from "../adminTrips/TripNowAt";
 import DateInput from "../ui/datePicker/DateInput";
 
-const STAGE_TONE = {
-  info: "bg-primary/10 text-primary",
-  warning: "bg-warning/15 text-warning",
-  danger: "bg-danger/15 text-danger",
-  success: "bg-success/15 text-success",
-  muted: "bg-surface-active text-fg-subtle",
-};
-
-// "Now at": the page this trip is waiting in (link to open it there).
-function NowAt({ trip }) {
-  const s = tripStage(trip);
-  const pill = (
-    <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${STAGE_TONE[s.tone]}`}>
-      {s.label}
-    </span>
-  );
-  return (
-    <div>
-      {s.path ? (
-        <Link to={s.path} className="hover:opacity-80" title={`Open ${s.label}`}>
-          {pill}
-        </Link>
-      ) : (
-        pill
-      )}
-      {s.hint && <p className="mt-0.5 text-xs text-fg-subtle">{s.hint}</p>}
-    </div>
-  );
-}
+// "Now at": the page this trip is waiting in (shared with the Trip Dashboard).
+const NowAt = TripNowAt;
 
 // Trip Document -> All Trips: every trip in the period with its document
 // status (worked out on the backend: get_trip_documents in

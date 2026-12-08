@@ -152,12 +152,17 @@ export const acknowledgeHubAlert = (notificationId) =>
 // Trip Dashboard: every finished trip and its approval stage
 // (coordinator -> office -> finance -> approved). Server-side filter,
 // search and paging; also returns per-status counts.
-export const getApprovalPipeline = ({ status, search, truckTypeId, limit = 20, offset = 0 } = {}) =>
+// dateFrom / dateTo: trip date (PH) "YYYY-MM-DD", both inclusive. Also
+// returns trip_counts: how many were the driver's 1st / 2nd / 3rd / 4th+
+// trip of the day.
+export const getApprovalPipeline = ({ status, search, truckTypeId, dateFrom, dateTo, limit = 20, offset = 0 } = {}) =>
   api.get("/admin/trips/approval-pipeline", {
     params: {
       status: status || undefined,
       search: search?.trim() || undefined,
       truck_type_id: truckTypeId || undefined,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
       limit,
       offset,
     },

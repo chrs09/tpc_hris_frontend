@@ -11,6 +11,8 @@ import Pagination from "../ui/pagination/Pagination";
 import { TABLE_HEAD, TABLE_ROW } from "../ui/table/tableStyles";
 import { EditHelpersModal, HelpersCell } from "./TripHelpers";
 import Pill from "../ui/statusPill/StatusPill";
+import DateInput from "../ui/datePicker/DateInput";
+import TripNowAt from "./TripNowAt";
 
 const PAGE_SIZES = [10, 20, 50, 100];
 
@@ -28,6 +30,35 @@ const STATUSES = [
 ];
 
 const MANUAL_ROUTE_RIDES = "ROUTE_RIDE_MANUAL";
+
+const pad = (n) => String(n).padStart(2, "0");
+const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// Default period: the 1st of this month to today.
+const firstOfMonth = () => {
+  const d = new Date();
+  return isoDate(new Date(d.getFullYear(), d.getMonth(), 1));
+};
+// A manual route ride's date inside the chosen period.
+const inPeriod = (day, from, to) => {
+  const d = String(day || "").slice(0, 10);
+  return (!from || d >= from) && (!to || d <= to);
+};
+
+// Trip counter: 1st / 2nd / 3rd / 4th+ trip of the driver's day.
+const COUNTER = [
+  { key: "1", label: "1st trip" },
+  { key: "2", label: "2nd trip" },
+  { key: "3", label: "3rd trip" },
+  { key: "4", label: "4th+ trip" },
+];
+
+// "Now at" for a pipeline row (manual route rides have no approval flow).
+const NowAtCell = ({ trip }) =>
+  trip.is_route_ride_manual ? (
+    <span className="text-fg-subtle">-</span>
+  ) : (
+    <TripNowAt trip={{ trip_status: trip.status, trip_returned: trip.returned }} />
+  );
 
 // A manual route ride shaped like a pipeline row.
 const manualRideRow = (ride) => ({
@@ -111,6 +142,9 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
   const [viewingTrip, setViewingTrip] = useState(null);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  // Trip date period (PH), both inclusive.
+  const [dateFrom, setDateFrom] = useState(firstOfMonth);
+  const [dateTo, setDateTo] = useState(() => isoDate(new Date()));
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [data, setData] = useState({ items: [], total: 0, counts: {} });
@@ -139,6 +173,7 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
         const rides = (await getRouteRides()).filter(
           (ride) =>
             ride.source === "manual" &&
+            inPeriod(ride.ride_date, dateFrom, dateTo) &&
             matchesSearch(debouncedSearch, ride.rider_name, ride.trip_category, ride.notes),
         );
         setData((prev) => ({
@@ -153,6 +188,8 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
           status,
           search: debouncedSearch,
           truckTypeId,
+          dateFrom,
+          dateTo,
           limit: pageSize,
           offset: (page - 1) * pageSize,
         }),
@@ -165,6 +202,7 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
           .filter(
             (ride) =>
               ride.source === "manual" &&
+              inPeriod(ride.ride_date, dateFrom, dateTo) &&
               matchesSearch(debouncedSearch, ride.rider_name, ride.trip_category, ride.notes),
           )
           .map(manualRideRow),
@@ -174,7 +212,7 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
     } finally {
       setLoading(false);
     }
-  }, [status, debouncedSearch, page, pageSize, truckTypeId]);
+  }, [status, debouncedSearch, page, pageSize, truckTypeId, dateFrom, dateTo]);
 
   // A new truck type filter starts again from page 1.
   const [lastTruckTypeId, setLastTruckTypeId] = useState(truckTypeId);
@@ -189,6 +227,7 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
   }, [load, refreshKey]);
 
   const counts = data.counts || {};
+  const tripCounts = data.trip_counts || {};
   const statusOptions = [
     { value: "", label: "All statuses" },
     ...STATUSES.filter(
@@ -217,8 +256,35 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder="Search trip, shipment, driver, store..."
+          placeholder="Search trip, shipment, driver, helper, store..."
         />
+        <div className="flex items-center gap-1.5">
+          <div className="w-36">
+            <DateInput
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(value) => {
+                setDateFrom(value);
+                setPage(1);
+              }}
+              aria-label="Trip date from"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+          <span className="text-xs text-fg-subtle">to</span>
+          <div className="w-36">
+            <DateInput
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(value) => {
+                setDateTo(value);
+                setPage(1);
+              }}
+              aria-label="Trip date to"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+        </div>
         <label className="flex items-center gap-2 text-xs text-fg-muted">
           Show
           <select
@@ -243,6 +309,25 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
         )}
       </div>
 
+      {/* TRIP COUNTER: 1st / 2nd / 3rd / 4th+ trip of the day */}
+      {!loading && status !== MANUAL_ROUTE_RIDES && (
+        <div className="mb-4 flex flex-wrap items-stretch gap-2">
+          {COUNTER.map((c) => (
+            <div
+              key={c.key}
+              className="min-w-[96px] rounded-xl border border-border bg-surface px-3 py-2"
+              title={`Matching trips that were the driver's ${c.label} of the day`}
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">{c.label}</p>
+              <p className="text-lg font-bold tabular-nums text-fg">{tripCounts[c.key] || 0}</p>
+            </div>
+          ))}
+          <p className="self-center text-xs text-fg-subtle">
+            Which trip of the day it was for each driver{status ? ", in the chosen status" : ""}.
+          </p>
+        </div>
+      )}
+
       {loading ? (
         <p className="py-8 text-center text-sm text-fg-subtle">Loading...</p>
       ) : rows.length === 0 ? (
@@ -264,6 +349,7 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
                   <th className="px-4 py-3 text-left font-semibold">Helpers</th>
                   <th className="px-4 py-3 text-left font-semibold">Trip Date</th>
                   <th className="px-4 py-3 text-left font-semibold">Status</th>
+                  <th className="px-4 py-3 text-left font-semibold">Now at</th>
                   <th className="px-4 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
@@ -334,6 +420,9 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
                         <div className="mt-1 text-[11px] text-fg-subtle">since {trip.status_since}</div>
                       )}
                       <CancelNote trip={trip} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <NowAtCell trip={trip} />
                     </td>
                     <td className="px-4 py-3 text-right">
                       <ViewButton trip={trip} onView={setViewingTrip} />
@@ -425,6 +514,11 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
                   {trip.status_since && ` · status since ${trip.status_since}`}
                 </p>
                 <CancelNote trip={trip} />
+                {!trip.is_route_ride_manual && (
+                  <div className="mt-2 flex items-center gap-2 text-xs text-fg-muted">
+                    Now at <NowAtCell trip={trip} />
+                  </div>
+                )}
                 {!trip.is_route_ride_manual && (
                   <div className="mt-3 flex justify-end gap-2">
                     {canEditHelpers && trip.status !== "CANCELLED" && (
