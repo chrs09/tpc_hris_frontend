@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Highlight from "./ui/highlight/Highlight";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronRight, Search, X } from "lucide-react";
 import api from "../api/services/api";
@@ -114,7 +115,7 @@ export default function GlobalSearch({ open, onClose }) {
           )}
 
           {pages.length > 0 && (
-            <ResultGroup label="Pages" items={pages} onClose={onClose} />
+            <ResultGroup label="Pages" items={pages} onClose={onClose} query={q} />
           )}
           {groups.map((g) => (
             <ResultGroup
@@ -123,6 +124,7 @@ export default function GlobalSearch({ open, onClose }) {
               items={g.items}
               more={g.more ? g.path_all : null}
               onClose={onClose}
+              query={term}
             />
           ))}
         </div>
@@ -135,7 +137,7 @@ export default function GlobalSearch({ open, onClose }) {
   );
 }
 
-function ResultGroup({ label, items, more, onClose }) {
+function ResultGroup({ label, items, more, onClose, query }) {
   const location = useLocation();
   // Already on that page: reload it so it picks up the new ?q=.
   const go = (path) => (e) => {
@@ -159,9 +161,13 @@ function ResultGroup({ label, items, more, onClose }) {
               className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-fg">{item.title}</span>
+                <span className="block truncate text-sm font-medium text-fg">
+                  <Highlight text={item.title} query={query} />
+                </span>
                 {item.subtitle && (
-                  <span className="block truncate text-xs text-fg-subtle">{item.subtitle}</span>
+                  <span className="block truncate text-xs text-fg-subtle">
+                    <Highlight text={item.subtitle} query={query} />
+                  </span>
                 )}
               </span>
               <ChevronRight size={15} className="shrink-0 text-fg-subtle" />

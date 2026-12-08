@@ -66,7 +66,7 @@ const TripDashboard = () => {
   const loadTrips = async () => {
     try {
       const [s, a, act] = await Promise.all([
-        getAdminTripSummary(),
+        getAdminTripSummary("dashboard"),
         getAssignedTrips(),
         getActiveTrips(),
       ]);

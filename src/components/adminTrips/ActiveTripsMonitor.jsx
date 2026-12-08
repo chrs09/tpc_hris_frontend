@@ -36,6 +36,10 @@ const StepBadge = ({ step, label }) => (
 
 const ActiveTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPhoneViewChange }) => {
   const canEditPage = usePageCanEdit();
+  // On the road only a superadmin changes helpers straight away; everyone
+  // else sends a helper change request (Trip Corrections, Org Chart chain).
+  const isSuperAdmin = localStorage.getItem("role") === "superadmin";
+  const helperEditTitle = isSuperAdmin ? "Edit helpers" : "Request helper change";
   const [selectedTripId, setSelectedTripId] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
 
@@ -178,7 +182,7 @@ const ActiveTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPhon
                     )}
                   </td>
                   <td className="px-4 py-4">
-                    <HelpersCell trip={trip} canEdit={canEditPage} onEdit={setHelpersTrip} />
+                    <HelpersCell trip={trip} canEdit={canEditPage} onEdit={setHelpersTrip} editTitle={helperEditTitle} />
                   </td>
                   <td className="px-4 py-4">{trip.current_stop || "-"}</td>
                   <td className="px-4 py-4 text-right">
@@ -315,7 +319,7 @@ const ActiveTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPhon
 
               <div className="mt-2 text-sm">
                 <span className="text-fg-muted block">Helpers</span>
-                <HelpersCell trip={trip} canEdit={canEditPage} onEdit={setHelpersTrip} />
+                <HelpersCell trip={trip} canEdit={canEditPage} onEdit={setHelpersTrip} editTitle={helperEditTitle} />
               </div>
 
               <div className="mt-3 flex justify-end gap-2">
@@ -333,6 +337,7 @@ const ActiveTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPhon
           trip={{ ...helpersTrip, driver_name: helpersTrip.username }}
           onClose={() => setHelpersTrip(null)}
           onSaved={onChanged}
+          request={!isSuperAdmin}
         />
       )}
 

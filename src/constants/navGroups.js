@@ -209,6 +209,14 @@ export function getNavGroups(role) {
           roles: ["superadmin"],
           approverKind: "schedule_change",
         },
+        {
+          // Helpers on a trip on the road (a Trip Correction): Org Chart
+          // heads with Trip Helper Change ticked, from the driver's unit up.
+          label: "Trip Helper Change",
+          path: "/dashboard/approvals?tab=trip_helper_change",
+          roles: ["superadmin"],
+          approverKind: "trip_helper_change",
+        },
       ],
     },
     {

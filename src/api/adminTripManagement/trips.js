@@ -1,6 +1,9 @@
 import api from "../services/api";
 
-export const getAdminTripSummary = () => api.get("/admin/trips/summary");
+// scope "dashboard": the Trip Dashboard's cards, only the hubs this
+// person may see there (Org Chart -> Dashboard -> hubs).
+export const getAdminTripSummary = (scope) =>
+  api.get("/admin/trips/summary", { params: scope ? { scope } : {} });
 
 // params (optional): { cutoff } or { date_from, date_to } -- see
 // TripPeriodFilter (components/adminTrips/TripPeriodFilter.jsx).

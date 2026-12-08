@@ -22,5 +22,10 @@ export const approveTripCorrection = async (id, note) =>
 export const rejectTripCorrection = async (id, note) =>
   (await api.post(`/trip-corrections/${id}/reject`, { note })).data;
 
+// Approvals -> Trip Helper Change: helper changes on trips on the road
+// whose turn is mine (Org Chart heads with "Trip Helper Change" ticked).
+export const getHelperChangesForMe = async () =>
+  (await api.get("/trip-corrections/helper-changes/for-me")).data;
+
 export const cancelTripCorrection = async (id) =>
   (await api.post(`/trip-corrections/${id}/cancel`)).data;

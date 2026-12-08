@@ -13,6 +13,7 @@ import { EditHelpersModal, HelpersCell } from "./TripHelpers";
 import Pill from "../ui/statusPill/StatusPill";
 import DateInput from "../ui/datePicker/DateInput";
 import TripNowAt from "./TripNowAt";
+import Highlight from "../ui/highlight/Highlight";
 
 const PAGE_SIZES = [10, 20, 50, 100];
 
@@ -89,10 +90,10 @@ const ViewButton = ({ trip, onView }) =>
   );
 
 // "Route Rider: name" on a trip someone rode along on.
-const RouteRiderTag = ({ trip }) =>
+const RouteRiderTag = ({ trip, query = "" }) =>
   trip.route_rider_names?.length ? (
     <span className="mt-1 inline-flex whitespace-nowrap rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-      Route Rider: {trip.route_rider_names.join(", ")}
+      Route Rider: <Highlight text={trip.route_rider_names.join(", ")} query={query} />
     </span>
   ) : null;
 
@@ -357,7 +358,9 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
                 {rows.map((trip) => (
                   <tr key={trip.id} className={TABLE_ROW}>
                     <td className="px-4 py-3">
-                      <div className="font-medium uppercase">{trip.trip_code || `#${trip.id}`}</div>
+                      <div className="font-medium uppercase">
+                        <Highlight text={trip.trip_code || `#${trip.id}`} query={debouncedSearch} />
+                      </div>
                       <div className="mt-1 flex flex-wrap gap-1">
                         <SourceBadge manual={trip.is_manual_entry} routeRide={trip.is_route_ride_manual} source={trip.source} />
                         {trip.is_corrected && (
@@ -372,23 +375,30 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <div>{trip.driver_name || "-"}</div>
+                      <div>
+                        <Highlight text={trip.driver_name || "-"} query={debouncedSearch} />
+                      </div>
                       {trip.username && trip.driver_name !== trip.username && (
-                        <div className="text-xs text-fg-subtle">{trip.username}</div>
+                        <div className="text-xs text-fg-subtle">
+                          <Highlight text={trip.username} query={debouncedSearch} />
+                        </div>
                       )}
-                      <RouteRiderTag trip={trip} />
+                      <RouteRiderTag trip={trip} query={debouncedSearch} />
                       {trip.is_route_ride_manual && trip.trip_category && (
                         <div className="text-xs text-fg-subtle">{trip.trip_category}</div>
                       )}
                     </td>
-                    <td className="px-4 py-3 uppercase">{trip.ticket_no || "-"}</td>
+                    <td className="px-4 py-3 uppercase">
+                      <Highlight text={trip.ticket_no || "-"} query={debouncedSearch} />
+                    </td>
                     <td className="px-4 py-3">{trip.truck_type || "-"}</td>
                     <td className="px-4 py-3">
                       {trip.stores?.length ? (
                         <ol className="space-y-0.5">
                           {trip.stores.map((name, index) => (
                             <li key={`${name}-${index}`}>
-                              <span className="text-xs text-fg-subtle">{index + 1}.</span> {name}
+                              <span className="text-xs text-fg-subtle">{index + 1}.</span>{" "}
+                              <Highlight text={name} query={debouncedSearch} />
                             </li>
                           ))}
                         </ol>
@@ -401,6 +411,7 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
                         trip={trip}
                         canEdit={canEditHelpers && !trip.is_route_ride_manual && trip.status !== "CANCELLED"}
                         onEdit={setEditingHelpers}
+                        query={debouncedSearch}
                       />
                     </td>
                     <td className="px-4 py-3 text-fg-muted">
@@ -482,14 +493,18 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
               <div key={trip.id} className="rounded-xl border border-border bg-surface p-4 text-sm text-fg">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold uppercase">{trip.trip_code || `#${trip.id}`}</p>
-                    <p className="text-xs text-fg-subtle">{trip.driver_name || trip.username}</p>
+                    <p className="font-semibold uppercase">
+                      <Highlight text={trip.trip_code || `#${trip.id}`} query={debouncedSearch} />
+                    </p>
+                    <p className="text-xs text-fg-subtle">
+                      <Highlight text={trip.driver_name || trip.username} query={debouncedSearch} />
+                    </p>
                   </div>
                   <StatusBadge trip={trip} />
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <SourceBadge manual={trip.is_manual_entry} routeRide={trip.is_route_ride_manual} source={trip.source} />
-                  <RouteRiderTag trip={trip} />
+                  <RouteRiderTag trip={trip} query={debouncedSearch} />
                   <TripUnitTags trip={trip} />
                   {trip.returned && (
                     <span className="rounded-full bg-danger/15 px-2 py-0.5 text-[10px] font-semibold text-danger">
@@ -498,15 +513,15 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
                   )}
                 </div>
                 <p className="mt-2 text-xs text-fg-muted">
-                  Shipment: {trip.ticket_no || "-"}
+                  Shipment: <Highlight text={trip.ticket_no || "-"} query={debouncedSearch} />
                   {trip.truck_type ? ` · ${trip.truck_type}` : ""}
                 </p>
                 <p className="mt-1 text-xs text-fg-muted">
-                  {trip.stores?.length ? trip.stores.join(" → ") : "-"}
+                  <Highlight text={trip.stores?.length ? trip.stores.join(" → ") : "-"} query={debouncedSearch} />
                 </p>
                 {trip.helpers?.length > 0 && (
                   <p className="mt-1 text-xs text-fg-muted">
-                    Helpers: {trip.helpers.map((h) => h.name).join(", ")}
+                    Helpers: <Highlight text={trip.helpers.map((h) => h.name).join(", ")} query={debouncedSearch} />
                   </p>
                 )}
                 <p className="mt-1 text-xs text-fg-subtle">

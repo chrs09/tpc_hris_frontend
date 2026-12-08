@@ -19,11 +19,15 @@ import {
   searchCorrectableTrips,
 } from "../../api/tripCorrections";
 import DateInput from "../../components/ui/datePicker/DateInput";
+import ApprovalProgress from "../../components/approvals/ApprovalProgress";
+import ApprovedBy from "../../components/approvals/ApprovedBy";
 
 // Trip Management -> Correction Requests / Correction History.
 // Coordinators / operations request a change to a finished trip; Finance
 // approves (the trip changes, the old values are kept here) or rejects.
 // Allowed until Finance clears the trip and while its payroll isn't locked.
+// A trip on the road: helpers only, approved up the Org Chart from the
+// driver's unit (heads with "Trip Helper Change" ticked) instead of Finance.
 
 const getErrorMessage = (error) =>
   error?.response?.data?.detail || error?.message || "Something went wrong.";
@@ -43,6 +47,7 @@ const STATUS_LABELS = {
   cancelled: "Cancelled",
 };
 const TRIP_STATUS = {
+  ACTIVE: "On the road",
   PENDING_MANUAL_APPROVAL: "Manual entry, waiting",
   PENDING_APPROVAL: "Delivered",
   PENDING_OFFICE_REVIEW: "Submitted to Office",
@@ -169,7 +174,7 @@ export default function TripCorrections() {
         <p className="rounded-2xl border border-border bg-surface p-6 text-sm text-fg-subtle">Loading...</p>
       ) : rows.length === 0 ? (
         <p className="rounded-2xl border border-border bg-surface p-10 text-center text-sm text-fg-subtle">
-          {view === "history" ? "No decided corrections yet." : "No corrections waiting for Finance."}
+          {view === "history" ? "No decided corrections yet." : "No corrections waiting for approval."}
         </p>
       ) : (
         <div className="space-y-3">
@@ -177,7 +182,7 @@ export default function TripCorrections() {
             <CorrectionCard
               key={c.id}
               correction={c}
-              canApprove={data.can_approve}
+              canApprove={c.can_decide ?? data.can_approve}
               canCancel={c.status === "pending" && c.requested_by_user_id === me}
               onChanged={load}
             />
@@ -232,7 +237,9 @@ function CorrectionCard({ correction: c, canApprove, canCancel, onChanged }) {
           </p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLES[c.status]}`}>
-          {STATUS_LABELS[c.status] || c.status}
+          {c.status === "pending" && c.helper_change
+            ? "Waiting for head approval"
+            : STATUS_LABELS[c.status] || c.status}
         </span>
       </div>
 
@@ -261,6 +268,14 @@ function CorrectionCard({ correction: c, canApprove, canCancel, onChanged }) {
           </tbody>
         </table>
       </div>
+
+      {c.helper_change && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-fg-muted">Helper change on the road · Org Chart approval</p>
+          <ApprovalProgress steps={c.approval_steps} />
+          <ApprovedBy log={c.approval_log} />
+        </div>
+      )}
 
       <p className="text-xs text-fg-subtle">
         Requested by {c.requested_by || "-"} · {c.requested_at}
@@ -365,6 +380,9 @@ function NewCorrectionModal({ onClose, onSaved }) {
   const opts = loaded?.options;
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
+  // A trip on the road: only its helpers can change (Org Chart approval).
+  const helpersOnly = Boolean(loaded?.helpers_only);
+
   const submit = async () => {
     try {
       setSaving(true);
@@ -372,10 +390,12 @@ function NewCorrectionModal({ onClose, onSaved }) {
       const res = await requestTripCorrection({
         tripId: loaded.trip.id,
         reason: reason.trim(),
-        changes: {
-          ...values,
-          shipment_numbers: shipmentText.split(/[\s,]+/).filter(Boolean),
-        },
+        changes: helpersOnly
+          ? { helper_ids: values.helper_ids }
+          : {
+              ...values,
+              shipment_numbers: shipmentText.split(/[\s,]+/).filter(Boolean),
+            },
       });
       toast.success(res.message);
       onSaved();
@@ -417,7 +437,7 @@ function NewCorrectionModal({ onClose, onSaved }) {
                 />
               </Field>
               <p className="text-xs text-fg-subtle">
-                Only finished trips not yet cleared by Finance are listed.
+                Trips on the road (helpers only) and finished trips not yet cleared by Finance are listed.
               </p>
               <ul className="divide-y divide-border rounded-xl border border-border">
                 {results.length === 0 ? (
@@ -440,13 +460,22 @@ function NewCorrectionModal({ onClose, onSaved }) {
             </>
           ) : loaded.pending_correction_id ? (
             <p className="rounded-xl border border-warning/50 bg-warning/10 p-4 text-sm text-warning">
-              This trip already has a correction waiting for Finance. Cancel that one first or wait for the decision.
+              This trip already has a correction waiting for approval. Cancel that one first or wait for the decision.
             </p>
           ) : (
             <>
-              <p className="text-xs text-fg-subtle">
-                Change only what&apos;s wrong. The trip stays as it is until Finance approves.
-              </p>
+              {helpersOnly ? (
+                <p className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs text-fg-muted">
+                  This trip is on the road, so only its helpers can change. The heads above the
+                  driver on the Org Chart approve it; the helpers change after the last approval.
+                </p>
+              ) : (
+                <p className="text-xs text-fg-subtle">
+                  Change only what&apos;s wrong. The trip stays as it is until Finance approves.
+                </p>
+              )}
+              {!helpersOnly && (
+              <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Start (checkout)" htmlFor="corr-start">
                   <DateInput mode="datetime" id="corr-start" value={form.start_time || ""} onChange={(value) => set("start_time", value)} className={inputStyles} />
@@ -510,6 +539,8 @@ function NewCorrectionModal({ onClose, onSaved }) {
                   ))}
                 </div>
               </Field>
+              </>
+              )}
 
               <Field label="Helpers">
                 <div className="space-y-2">
@@ -571,7 +602,7 @@ function NewCorrectionModal({ onClose, onSaved }) {
               disabled={saving || !reason.trim()}
               className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
             >
-              {saving ? "Sending..." : "Send to Finance"}
+              {saving ? "Sending..." : helpersOnly ? "Send for approval" : "Send to Finance"}
             </button>
           )}
         </div>

@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
+import Highlight from "../ui/highlight/Highlight";
 import toast from "react-hot-toast";
 import { Pencil, Users, X } from "lucide-react";
 import { getAvailableHelpers } from "../../api/tripManagement";
 import { updateTripHelpers } from "../../api/adminTripManagement/trips";
+import { requestTripCorrection } from "../../api/tripCorrections";
 
 // Trip Dashboard -> the Helpers column, and the pop-up to fix a trip's
 // helpers while it's assigned or on the road (coordinators included).
 
-export function HelpersCell({ trip, canEdit = false, onEdit }) {
+// query: the list's search text, marked in the names.
+// editTitle: the pencil's tooltip (e.g. "Request helper change").
+export function HelpersCell({ trip, canEdit = false, onEdit, query = "", editTitle = "Edit helpers" }) {
   const helpers = trip.helpers || [];
   return (
     <div className="flex min-w-[8rem] items-start gap-1.5">
@@ -18,7 +22,7 @@ export function HelpersCell({ trip, canEdit = false, onEdit }) {
           <ul className="space-y-0.5">
             {helpers.map((h) => (
               <li key={h.id} className="text-xs leading-snug text-fg">
-                {h.name.replace(" (Driver as Helper)", "")}
+                <Highlight text={h.name.replace(" (Driver as Helper)", "")} query={query} />
                 {h.is_driver && (
                   <span className="ml-1 rounded bg-primary/15 px-1 text-[10px] font-semibold text-primary">
                     Driver
@@ -33,8 +37,8 @@ export function HelpersCell({ trip, canEdit = false, onEdit }) {
         <button
           type="button"
           onClick={() => onEdit(trip)}
-          title="Edit helpers"
-          aria-label="Edit helpers"
+          title={editTitle}
+          aria-label={editTitle}
           className="shrink-0 rounded-md p-1 text-fg-subtle transition hover:bg-surface-hover hover:text-primary"
         >
           <Pencil size={13} />
@@ -46,7 +50,10 @@ export function HelpersCell({ trip, canEdit = false, onEdit }) {
 
 // finished: a trip that's already done (Trip Approval Status) -- helpers
 // out on other trips now are still pickable, it's about the past.
-export function EditHelpersModal({ trip, onClose, onSaved, finished = false }) {
+// request: a trip on the road (not superadmin) -- files a helper change
+// request (Trip Corrections), approved up the Org Chart from the driver's
+// unit, instead of saving right away.
+export function EditHelpersModal({ trip, onClose, onSaved, finished = false, request = false }) {
   const current = trip.helpers || [];
   const [driverAsHelper, setDriverAsHelper] = useState(
     current.some((h) => h.is_driver),
@@ -110,8 +117,22 @@ export function EditHelpersModal({ trip, onClose, onSaved, finished = false }) {
     );
 
   const save = async () => {
+    if (request && !reason.trim()) {
+      toast.error("Enter why the helpers need changing.");
+      return;
+    }
     try {
       setSaving(true);
+      if (request) {
+        const res = await requestTripCorrection({
+          tripId: trip.id,
+          reason: reason.trim(),
+          changes: { helper_ids: selected },
+        });
+        toast.success(res.message || "Helper change sent for approval.");
+        onClose();
+        return;
+      }
       await updateTripHelpers(trip.id, selected, reason);
       toast.success("Helpers updated.");
       await onSaved?.();
@@ -141,7 +162,9 @@ export function EditHelpersModal({ trip, onClose, onSaved, finished = false }) {
               <Users size={16} />
             </span>
             <div>
-              <h3 className="text-base font-semibold">Edit Helpers</h3>
+              <h3 className="text-base font-semibold">
+                {request ? "Request helper change" : "Edit Helpers"}
+              </h3>
               <p className="text-xs text-fg-subtle">
                 {trip.trip_code || "Trip"} ·{" "}
                 {trip.driver_name || trip.username || "driver"} · up to 3
@@ -248,12 +271,19 @@ export function EditHelpersModal({ trip, onClose, onSaved, finished = false }) {
             </p>
           )}
 
+          {request && (
+            <p className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs text-fg-muted">
+              This trip is on the road, so the change goes through Trip Corrections: the
+              heads above the driver on the Org Chart approve it, then the helpers change.
+            </p>
+          )}
+
           <div>
             <label
               htmlFor="edit-helpers-reason"
               className="mb-1 block text-sm font-medium"
             >
-              Reason (optional)
+              Reason {request ? "(required)" : "(optional)"}
             </label>
             <input
               id="edit-helpers-reason"
@@ -263,7 +293,9 @@ export function EditHelpersModal({ trip, onClose, onSaved, finished = false }) {
               className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
             <p className="mt-1 text-[11px] text-fg-subtle">
-              Saved in the trip's change log with who changed it.
+              {request
+                ? "Shown to the approvers and kept with the correction."
+                : "Saved in the trip's change log with who changed it."}
             </p>
           </div>
         </div>
@@ -283,7 +315,7 @@ export function EditHelpersModal({ trip, onClose, onSaved, finished = false }) {
             disabled={saving || unchanged}
             className="rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
           >
-            {saving ? "Saving..." : "Save helpers"}
+            {saving ? (request ? "Sending..." : "Saving...") : request ? "Send request" : "Save helpers"}
           </button>
         </div>
       </div>
