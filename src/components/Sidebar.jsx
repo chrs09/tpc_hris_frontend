@@ -40,6 +40,7 @@ import GeofenceAlertsBell from "./attendance/GeofenceAlertsBell";
 import FuelRequestAlertsBell from "./adminTrips/FuelRequestAlertsBell";
 import LeaveAlertsBell from "./leave/LeaveAlertsBell";
 import TripCancelAlertsBell from "./adminTrips/TripCancelAlertsBell";
+import LoanAlertsBell from "./finance/LoanAlertsBell";
 import AttendanceChangeAlertsBell from "./attendance/AttendanceChangeAlertsBell";
 import toast from "react-hot-toast";
 
@@ -255,6 +256,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
           <FuelRequestAlertsBell />
           <LeaveAlertsBell />
           <TripCancelAlertsBell />
+          <LoanAlertsBell />
           <AttendanceChangeAlertsBell />
           <ThemeCustomizer />
         </div>
@@ -390,6 +392,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
               <FuelRequestAlertsBell />
               <LeaveAlertsBell />
               <TripCancelAlertsBell />
+              <LoanAlertsBell />
               <AttendanceChangeAlertsBell />
             </div>
           )}
@@ -402,6 +405,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
               <FuelRequestAlertsBell />
               <LeaveAlertsBell />
               <TripCancelAlertsBell />
+              <LoanAlertsBell />
               <AttendanceChangeAlertsBell />
             </div>
           )}

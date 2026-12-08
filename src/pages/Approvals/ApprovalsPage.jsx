@@ -11,6 +11,7 @@ import FuelRequestsTab from "../Admin/FuelRequestsTab";
 import TripExpensesTab from "../Admin/TripExpensesTab";
 import ScheduleChangeApprovals from "./ScheduleChangeApprovals";
 import TripHelperChangeApprovals from "./TripHelperChangeApprovals";
+import LoanApprovals from "../Finance/LoanApprovals";
 
 // Approvals -- every kind of approval in one place, one tab each
 // (Attendance, Cash Advance, Overtime, Leave, Fuel Request). Which tabs show is the same
@@ -25,6 +26,7 @@ const TABS = {
   trip_expense: TripExpensesTab,
   schedule_change: ScheduleChangeApprovals,
   trip_helper_change: TripHelperChangeApprovals,
+  loan_amortization: LoanApprovals,
 };
 
 const tabOf = (path) => new URLSearchParams(path.split("?")[1] || "").get("tab");

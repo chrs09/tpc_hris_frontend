@@ -217,6 +217,14 @@ export function getNavGroups(role) {
           roles: ["superadmin"],
           approverKind: "trip_helper_change",
         },
+        {
+          // Loans (and loan changes) entered on Finance -> Loan Amortization:
+          // Org Chart heads with Loan Amortization ticked, from the encoder up.
+          label: "Loan Amortization",
+          path: "/dashboard/approvals?tab=loan_amortization",
+          roles: ["superadmin"],
+          approverKind: "loan_amortization",
+        },
       ],
     },
     {

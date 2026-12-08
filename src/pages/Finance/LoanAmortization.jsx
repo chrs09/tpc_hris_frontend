@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
@@ -14,6 +15,7 @@ import {
   createLoan,
   deleteLoan,
   deleteLoanDocument,
+  getLoanApprovals,
   getLoanDocuments,
   getLoanEmployees,
   getLoanPayments,
@@ -24,11 +26,15 @@ import {
 } from "../../api/loanAmortization";
 import { openFileLink } from "../../utils/fileLinks";
 import DateInput from "../../components/ui/datePicker/DateInput";
+import LoanApprovals from "./LoanApprovals";
 
 // Finance -> Loan Amortization: SSS and Pag-IBIG loans payroll pays down.
 // Enter the amount borrowed, the monthly amortization and the terms; each
 // pay run's Deductions step takes the amortization (split across the two
 // cutoffs, or on the 15th / month end) until amortization x terms is paid.
+// A loan (or a change to one) entered by anyone but a superadmin waits
+// under "Pending approvals" for the Org Chart heads with Loan Amortization
+// ticked; it shows in the list once the last head approves.
 
 const TYPES = { SSS: "SSS", PAGIBIG: "Pag-IBIG" };
 const SCHEDULES = [
@@ -66,6 +72,7 @@ const emptyForm = () => ({
 
 export default function LoanAmortization() {
   const canEdit = usePageCanEdit();
+  const isSuperAdmin = localStorage.getItem("role") === "superadmin";
   const [loans, setLoans] = useState(null);
   const [employees, setEmployees] = useState([]);
   const [type, setType] = useState("ALL");
@@ -75,14 +82,28 @@ export default function LoanAmortization() {
   const [saving, setSaving] = useState(false);
   const [paymentsFor, setPaymentsFor] = useState(null); // loan row
   const [documentsFor, setDocumentsFor] = useState(null); // loan row
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get("view") === "approvals" ? "approvals" : "loans";
+  const setView = (next) =>
+    setSearchParams(next === "approvals" ? { view: "approvals" } : {}, { replace: true });
+  const [pendingCount, setPendingCount] = useState(0);
+  const [approvalsKey, setApprovalsKey] = useState(0);
 
-  const load = () =>
-    getLoans()
+  const loadCount = () =>
+    getLoanApprovals()
+      .then((data) => setPendingCount(data.filter((i) => i.status !== "REJECTED").length))
+      .catch(() => {});
+
+  const load = () => {
+    loadCount();
+    return getLoans()
       .then(setLoans)
       .catch((err) => {
         toast.error(errorText(err, "Couldn't load loans."));
         setLoans([]);
       });
+  };
+  const onApprovalsCount = useCallback((n) => setPendingCount(n), []);
 
   useEffect(() => {
     load();
@@ -114,6 +135,7 @@ export default function LoanAmortization() {
   const openEdit = (loan) =>
     setForm({
       id: loan.id,
+      approved: !["PENDING", "REJECTED"].includes(loan.status),
       has_payments: loan.payments > 0,
       employee_id: loan.employee_id,
       loan_type: loan.loan_type,
@@ -144,15 +166,11 @@ export default function LoanAmortization() {
     };
     setSaving(true);
     try {
-      if (form.id) {
-        replace(await updateLoan(form.id, payload));
-        toast.success("Loan updated.");
-      } else {
-        const row = await createLoan(payload);
-        setLoans((prev) => [row, ...prev]);
-        toast.success("Loan added. Payroll starts deducting it from the start month.");
-      }
+      const row = form.id ? await updateLoan(form.id, payload) : await createLoan(payload);
+      toast.success(row.message || (form.id ? "Loan updated." : "Loan added."));
       setForm(null);
+      load();
+      setApprovalsKey((k) => k + 1);
     } catch (err) {
       toast.error(errorText(err, "Couldn't save the loan."));
     } finally {
@@ -208,7 +226,7 @@ export default function LoanAmortization() {
             monthly amortization until it&apos;s paid (amortization &times; terms).
           </p>
         </div>
-        {canEdit && (
+        {canEdit && view === "loans" && (
           <button
             type="button"
             onClick={() => setForm(emptyForm())}
@@ -219,6 +237,38 @@ export default function LoanAmortization() {
         )}
       </div>
 
+      <div className="flex w-fit rounded-lg border border-border p-0.5 text-sm">
+        {[
+          ["loans", "Loans"],
+          ["approvals", "Pending approvals"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setView(key)}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 ${view === key ? "bg-surface-active font-semibold text-fg" : "text-fg-muted"}`}
+          >
+            {label}
+            {key === "approvals" && pendingCount > 0 && (
+              <span className="rounded-full bg-warning px-1.5 text-[10px] font-bold text-warning-foreground">
+                {pendingCount}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {view === "approvals" ? (
+        <LoanApprovals
+          key={approvalsKey}
+          showTitle={false}
+          canEdit={canEdit}
+          onCount={onApprovalsCount}
+          onChanged={load}
+          onEdit={openEdit}
+        />
+      ) : (
+      <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {summary.map(([label, value]) => (
           <div key={label} className="rounded-2xl border border-border bg-surface p-4">
@@ -325,6 +375,15 @@ export default function LoanAmortization() {
                     </td>
                     <td className="px-4 py-3">
                       <StatusPill tone={STATUS_TONE[loan.status]}>{STATUS_LABEL[loan.status]}</StatusPill>
+                      {loan.change_pending && (
+                        <button
+                          type="button"
+                          onClick={() => setView("approvals")}
+                          className="mt-1 block text-left text-[11px] font-medium text-warning hover:underline"
+                        >
+                          Change waiting for approval
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap justify-end gap-1.5">
@@ -381,6 +440,8 @@ export default function LoanAmortization() {
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
       {form && (
         <div
@@ -393,6 +454,13 @@ export default function LoanAmortization() {
           >
             <div className="border-b border-border px-5 py-4">
               <h2 className="text-lg font-semibold text-fg">{form.id ? "Edit loan" : "Add loan"}</h2>
+              {!isSuperAdmin && (
+                <p className="mt-0.5 text-xs text-fg-subtle">
+                  {form.id && form.approved
+                    ? "Your change goes to your head on the Org Chart for approval. The loan keeps its current values until then."
+                    : "Goes to your head on the Org Chart for approval. Payroll deducts it once approved."}
+                </p>
+              )}
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
               <div>
@@ -544,7 +612,13 @@ export default function LoanAmortization() {
                 disabled={saving}
                 className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
               >
-                {saving ? "Saving..." : form.id ? "Save changes" : "Add loan"}
+                {saving
+                  ? "Saving..."
+                  : isSuperAdmin
+                    ? form.id
+                      ? "Save changes"
+                      : "Add loan"
+                    : "Send for approval"}
               </button>
             </div>
           </form>

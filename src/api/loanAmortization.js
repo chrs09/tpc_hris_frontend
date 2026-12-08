@@ -42,3 +42,26 @@ export const deleteLoanDocument = async (id, fileId) =>
 // A payment made outside payroll.
 export const addLoanPayment = async (id, amount, note) =>
   (await api.post(`/loan-amortization/${id}/payments`, { amount, note })).data;
+
+// Org Chart approval: loans (and changes to loans) waiting for the heads
+// with Loan Amortization ticked, plus new loans that were turned down.
+// [{ ...loan row, request: new | change, changes: [{ label, from, to }],
+//    requested_by, approval_steps, approval_log, waiting_on,
+//    can_decide, can_withdraw }]
+export const getLoanApprovals = async () => (await api.get("/loan-amortization/approvals")).data;
+
+export const approveLoan = async (id, note) =>
+  (await api.post(`/loan-amortization/${id}/approve`, { note })).data;
+
+export const rejectLoan = async (id, note) =>
+  (await api.post(`/loan-amortization/${id}/reject`, { note })).data;
+
+// Takes back a change waiting for approval (the loan keeps its values).
+export const withdrawLoanChange = async (id) =>
+  (await api.post(`/loan-amortization/${id}/withdraw`)).data;
+
+// Bell: [{ id, message, loan_id, created_at }] for me.
+export const getLoanAlerts = async () => (await api.get("/loan-amortization/alerts")).data;
+
+export const acknowledgeLoanAlert = async (id) =>
+  (await api.post(`/loan-amortization/alerts/${id}/acknowledge`)).data;

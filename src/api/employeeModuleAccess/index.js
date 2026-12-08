@@ -12,22 +12,23 @@ export const getEmployeesWithAccess = async (department) => {
 // limited to ([] = all groups). Leave it out to keep what they had.
 // viewAllKeys (optional): keys where they see everyone's records instead
 // of only the ones they encoded (e.g. Finance -> Expense).
-// hubIds (optional): the hubs whose trips they see on the Trip Dashboard
-// ([] = all hubs). Leave it out to keep what they had.
+// tripGroups (optional): "CDC" / "CPDC" -- the trips of those drivers' and
+// helpers' departments they see on the Trip Dashboard ([] = all). Leave
+// it out to keep what they had.
 export const setEmployeeModuleAccess = async (
   employeeId,
   moduleKeys,
   readOnlyKeys,
   payrollGroups,
   viewAllKeys,
-  hubIds,
+  tripGroups,
 ) => {
   const res = await api.put(`/employee-module-access/${employeeId}`, {
     module_keys: moduleKeys,
     ...(readOnlyKeys ? { read_only_keys: readOnlyKeys } : {}),
     ...(payrollGroups ? { payroll_groups: payrollGroups } : {}),
     ...(viewAllKeys ? { view_all_keys: viewAllKeys } : {}),
-    ...(hubIds ? { hub_ids: hubIds } : {}),
+    ...(tripGroups ? { trip_groups: tripGroups } : {}),
   });
   return res.data;
 };
