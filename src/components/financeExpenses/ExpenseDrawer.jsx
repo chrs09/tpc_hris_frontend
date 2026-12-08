@@ -545,12 +545,15 @@ export default function ExpenseDrawer({
 
     if (Array.isArray(expense?.items) && expense.items.length > 0) {
       // New expense item structure
+      // Items arrive camelCase from mapExpenseFromApi; keep their charge
+      // fields (category, charged to, truck/trip/cost center) as well.
       initialExpense.items = expense.items.map((item) => ({
+        ...item,
         id: item.id ?? null,
         particulars: item.particulars ?? "",
         qty: item.qty ?? 1,
         unit: item.unit ?? "Piece",
-        unitPrice: item.unit_price ?? "",
+        unitPrice: item.unitPrice ?? item.unit_price ?? "",
         amount: item.amount ?? 0,
       }));
     } else if (
