@@ -1,4 +1,5 @@
-import { Fragment, createContext, useContext, useEffect, useMemo, useState } from "react";
+import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { shrinkPhoto } from "../../utils/shrinkPhoto";
 import toast from "react-hot-toast";
 import {
   CHARGED_TO,
@@ -822,8 +823,21 @@ export default function ExpenseDrawer({
    * applied back into the expense form so the user can
    * review and edit them before saving.
    */
-  // Receipt photo taken live (ReceiptCameraModal), like attendance.
+  // Receipt photo taken live, not picked from files. Phones and tablets
+  // open their own camera app (a full-quality still: sharper, focused,
+  // reads better than a frame of the browser's video); computers use the
+  // webcam window (ReceiptCameraModal).
   const [cameraOpen, setCameraOpen] = useState(false);
+  const phoneCameraRef = useRef(null);
+  const usePhoneCamera =
+    typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  const takeReceiptPhoto = () =>
+    usePhoneCamera ? phoneCameraRef.current?.click() : setCameraOpen(true);
+  const onPhoneCameraPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) handleImageChange(await shrinkPhoto(file));
+  };
 
   const handleImageChange = async (event) => {
     const file = event?.target ? event.target.files?.[0] : event;
@@ -1042,12 +1056,20 @@ export default function ExpenseDrawer({
                   <button
                     type="button"
                     disabled={saving || ocrLoading}
-                    onClick={() => setCameraOpen(true)}
+                    onClick={takeReceiptPhoto}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-primary bg-primary/10 px-3 py-2.5 text-sm font-semibold text-primary hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {form.receiptImage ? "Retake receipt photo" : "Take receipt photo"}
                   </button>
                 )}
+                <input
+                  ref={phoneCameraRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={onPhoneCameraPhoto}
+                />
                 <ReceiptCameraModal
                   open={cameraOpen}
                   onClose={() => setCameraOpen(false)}
