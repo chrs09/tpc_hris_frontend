@@ -15,14 +15,24 @@ const expiresAt = (url) => {
 };
 
 // A little early, so a link doesn't expire on the way.
-const isExpired = (url) => {
+export const isExpired = (url) => {
   const at = expiresAt(url);
   return at !== null && at - 30 * 1000 < Date.now();
 };
 
+// Keeps the link's ?query (e.g. ?w=160 for a thumbnail).
 export const freshFileLink = async (url) => {
   const { data } = await api.get("/files/refresh-link", { params: { url } });
-  return data.url;
+  const query = (url || "").split("#")[0].split("?")[1];
+  return query && !data.url.includes("?") ? `${data.url}?${query}` : data.url;
+};
+
+// A small copy of an uploaded photo for avatars and list cards (the
+// server makes and caches it; phone photos are 2-3 MB). Width is one of
+// 96 / 160 / 320. Leaves other links (old S3, bundled images) alone.
+export const thumbnailUrl = (url, width = 160) => {
+  if (!url || !url.includes("/uploads/") || url.includes("?")) return url;
+  return `${url}?w=${width}`;
 };
 
 // Open a file in a new tab, refreshing its link first if it expired.

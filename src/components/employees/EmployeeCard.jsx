@@ -1,4 +1,5 @@
 import DefaultProfileImage from "../../assets/logo/default/default-profile.jpg";
+import { isExpired, thumbnailUrl } from "../../utils/fileLinks";
 
 const getFileUrl = (filePath) => {
   if (!filePath) return "";
@@ -12,8 +13,9 @@ export default function EmployeeCard({ employee, onView }) {
     (file) => file.document_type === "PROFILE_IMAGE",
   )?.file_url;
 
+  // A 160px thumbnail, not the full 2-3 MB photo, for the 56px avatar.
   const imageSrc = profileImage
-    ? getFileUrl(profileImage)
+    ? thumbnailUrl(getFileUrl(profileImage), 160)
     : DefaultProfileImage;
 
   const fullName =
@@ -38,7 +40,15 @@ export default function EmployeeCard({ employee, onView }) {
               src={imageSrc}
               alt={fullName}
               className="w-full h-full object-cover"
+              loading="lazy"
+              decoding="async"
               onError={(e) => {
+                // An expired link is swapped for a fresh one by
+                // utils/fileLinks.js; keep the image for that.
+                if (isExpired(e.target.src) && !e.target.dataset.fallback) {
+                  e.target.dataset.fallback = "1";
+                  return;
+                }
                 // fallback if image fails (important for old S3 broken files)
                 e.target.style.display = "none";
                 e.target.parentNode.innerText = initials || "?";
