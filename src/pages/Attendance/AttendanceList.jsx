@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { promptDialog } from "../../components/ui/dialog/dialogService";
@@ -150,9 +150,22 @@ const AttendanceList = () => {
   // LOAD ATTENDANCE
   // ---------------------------------------
 
+  // Only the days on screen: the review date (Review View) or the days
+  // of the month / range (Table View). Set by the effect further down;
+  // every reload (after an edit) fetches the same days.
+  const fetchRangeRef = useRef(null);
+  const fetchSeqRef = useRef(0);
+  const [loadingAttendance, setLoadingAttendance] = useState(true);
+
   const loadAttendance = async () => {
+    const range = fetchRangeRef.current;
+    if (!range) return null;
+    const seq = ++fetchSeqRef.current;
+    setLoadingAttendance(true);
     try {
-      const data = await attendanceRecord();
+      const data = await attendanceRecord({ dateFrom: range[0], dateTo: range[1] });
+      // A newer request (date changed meanwhile) wins.
+      if (seq !== fetchSeqRef.current) return null;
 
       const records = Array.isArray(data) ? data : data?.records || [];
 
@@ -168,14 +181,6 @@ const AttendanceList = () => {
           ? { ids: new Set(data.team_employee_ids), units: data.team_units || [] }
           : null,
       );
-
-      console.log("Admin Active Employees:", data?.admin_count || 0);
-
-      console.log("Motorpool Active Employees:", data?.motorpool_count || 0);
-
-      console.log("Total Active Employees:", totalActiveEmployees);
-
-      console.log("Attendance Records:", records.length);
 
       return {
         records,
@@ -195,6 +200,8 @@ const AttendanceList = () => {
         admin_count: 0,
         motorpool_count: 0,
       };
+    } finally {
+      if (seq === fetchSeqRef.current) setLoadingAttendance(false);
     }
   };
 
@@ -222,11 +229,8 @@ const AttendanceList = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const empData = await getEmployeeList();
-
-        setEmployeesFromAPI(empData);
-
-        await loadAttendance();
+        // Attendance loads on its own (effect below), at the same time.
+        setEmployeesFromAPI(await getEmployeeList());
       } catch (err) {
         console.error("Failed to fetch attendance data:", err);
       }
@@ -346,6 +350,15 @@ const AttendanceList = () => {
   const otRangeEnd = daysInMonth.length
     ? format(daysInMonth[daysInMonth.length - 1], "yyyy-MM-dd")
     : null;
+
+  // Attendance for the days on screen; refetched when they change.
+  const fetchFrom = viewMode === "grid" ? reviewDate : otRangeStart;
+  const fetchTo = viewMode === "grid" ? reviewDate : otRangeEnd;
+  useEffect(() => {
+    if (!fetchFrom || !fetchTo) return;
+    fetchRangeRef.current = [fetchFrom, fetchTo];
+    loadAttendance();
+  }, [fetchFrom, fetchTo]);
   useEffect(() => {
     if (!otRangeStart || !otRangeEnd) return;
     getFiledOvertime(otRangeStart, otRangeEnd)
@@ -1050,6 +1063,16 @@ const AttendanceList = () => {
           )}
         </div>
       </div>
+
+      {loadingAttendance && (canSeeListView || canSeeGridView) && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-fg-muted"
+        >
+          <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          Loading attendance...
+        </div>
+      )}
 
       {!canSeeListView && !canSeeGridView ? (
         <div className="rounded-xl border border-border bg-surface p-10 text-center text-sm text-fg-subtle">
