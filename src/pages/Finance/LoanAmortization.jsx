@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
@@ -12,12 +13,16 @@ import {
   addLoanPayment,
   createLoan,
   deleteLoan,
+  deleteLoanDocument,
+  getLoanDocuments,
   getLoanEmployees,
   getLoanPayments,
   getLoans,
   setLoanStatus,
   updateLoan,
+  uploadLoanDocuments,
 } from "../../api/loanAmortization";
+import { openFileLink } from "../../utils/fileLinks";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 // Finance -> Loan Amortization: SSS and Pag-IBIG loans payroll pays down.
@@ -69,6 +74,7 @@ export default function LoanAmortization() {
   const [form, setForm] = useState(null); // { id?, ...fields } | null
   const [saving, setSaving] = useState(false);
   const [paymentsFor, setPaymentsFor] = useState(null); // loan row
+  const [documentsFor, setDocumentsFor] = useState(null); // loan row
 
   const load = () =>
     getLoans()
@@ -329,6 +335,14 @@ export default function LoanAmortization() {
                         >
                           Payments ({loan.payments})
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setDocumentsFor(loan)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-fg-muted hover:bg-surface-hover hover:text-fg"
+                        >
+                          <Paperclip size={12} />
+                          Documents ({loan.documents || 0})
+                        </button>
                         {canEdit && (
                           <>
                             <button
@@ -537,6 +551,17 @@ export default function LoanAmortization() {
         </div>
       )}
 
+      {documentsFor && (
+        <DocumentsModal
+          loan={documentsFor}
+          canEdit={canEdit}
+          onClose={() => setDocumentsFor(null)}
+          onCount={(count) =>
+            setLoans((prev) => prev.map((l) => (l.id === documentsFor.id ? { ...l, documents: count } : l)))
+          }
+        />
+      )}
+
       {paymentsFor && (
         <PaymentsModal
           loan={paymentsFor}
@@ -667,6 +692,172 @@ function PaymentsModal({ loan, canEdit, onClose, onChanged }) {
               </button>
             </div>
           </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const IMAGE_EXTS = ["jpg", "jpeg", "png", "webp", "heic"];
+const ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.doc,.docx,.xls,.xlsx";
+
+// Documents on a loan (loan application, SSS / Pag-IBIG statement,
+// disclosure ...): open, upload (PDF, photo, Word, Excel; up to 10 MB
+// each) and remove. Links are signed and refresh when they expire.
+function DocumentsModal({ loan, canEdit, onClose, onCount }) {
+  const [docs, setDocs] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef(null);
+
+  const show = (list) => {
+    setDocs(list);
+    onCount(list.length);
+  };
+
+  useEffect(() => {
+    getLoanDocuments(loan.id)
+      .then(setDocs)
+      .catch((err) => {
+        toast.error(errorText(err, "Couldn't load the documents."));
+        onClose();
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loan.id]);
+
+  const upload = async (fileList) => {
+    const files = [...(fileList || [])];
+    if (!files.length) return;
+    const tooBig = files.find((f) => f.size > 10 * 1024 * 1024);
+    if (tooBig) {
+      toast.error(`${tooBig.name} is over 10 MB.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      show(await uploadLoanDocuments(loan.id, files));
+      toast.success(files.length === 1 ? "Document uploaded." : `${files.length} documents uploaded.`);
+    } catch (err) {
+      toast.error(errorText(err, "Couldn't upload the document."));
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
+  const remove = async (doc, index) => {
+    const ok = await confirmDialog(`Remove document ${index + 1} from this loan?`, {
+      confirmText: "Remove",
+    });
+    if (!ok) return;
+    try {
+      show(await deleteLoanDocument(loan.id, doc.id));
+      toast.success("Document removed.");
+    } catch (err) {
+      toast.error(errorText(err, "Couldn't remove the document."));
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      onMouseDown={(e) => e.target === e.currentTarget && !uploading && onClose()}
+    >
+      <div className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-t-2xl border border-border bg-surface sm:rounded-2xl">
+        <div className="flex items-start justify-between border-b border-border px-5 py-4">
+          <div>
+            <h2 className="text-lg font-semibold text-fg">
+              {loan.employee_name} · {TYPES[loan.loan_type]} loan documents
+            </h2>
+            <p className="text-xs text-fg-subtle">
+              Loan application, statement, disclosure and other papers for this loan.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={uploading}
+            aria-label="Close"
+            className="rounded-lg px-2 py-1 text-xl leading-none text-fg-subtle hover:bg-surface-hover hover:text-fg"
+          >
+            &times;
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {docs === null ? (
+            <p className="text-sm text-fg-subtle">Loading...</p>
+          ) : docs.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-fg-subtle">
+              No documents yet.{canEdit ? " Upload the loan's papers below." : ""}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border rounded-xl border border-border">
+              {docs.map((doc, index) => {
+                const Icon = IMAGE_EXTS.includes(doc.extension) ? ImageIcon : FileText;
+                return (
+                  <li key={doc.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                    <Icon size={18} className="shrink-0 text-fg-subtle" />
+                    <button
+                      type="button"
+                      onClick={() => openFileLink(doc.file_url)}
+                      className="min-w-0 flex-1 text-left hover:underline"
+                    >
+                      <span className="block font-medium text-primary">
+                        Document {index + 1}
+                        {doc.extension ? ` (${doc.extension.toUpperCase()})` : ""}
+                      </span>
+                      <span className="block text-xs text-fg-subtle">
+                        {[
+                          doc.uploaded_by && `Uploaded by ${doc.uploaded_by}`,
+                          doc.created_at &&
+                            new Date(doc.created_at).toLocaleDateString("en-PH", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            }),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => remove(doc, index)}
+                        aria-label={`Remove document ${index + 1}`}
+                        title="Remove"
+                        className="rounded-lg p-1.5 text-fg-subtle hover:bg-danger/10 hover:text-danger"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        {canEdit && (
+          <div className="space-y-1 border-t border-border px-5 py-3">
+            <input
+              ref={inputRef}
+              id="loan-documents-input"
+              type="file"
+              multiple
+              accept={ACCEPT}
+              className="hidden"
+              onChange={(e) => upload(e.target.files)}
+            />
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
+            >
+              <Upload size={15} />
+              {uploading ? "Uploading..." : "Upload documents"}
+            </button>
+            <p className="text-[11px] text-fg-subtle">PDF, photo, Word or Excel · up to 10 MB each · 10 at a time.</p>
+          </div>
         )}
       </div>
     </div>

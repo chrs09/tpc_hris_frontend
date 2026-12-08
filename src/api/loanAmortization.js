@@ -24,6 +24,21 @@ export const deleteLoan = async (id) => (await api.delete(`/loan-amortization/${
 // { loan, payments: [{ amount, cutoff_period, note, recorded_by, created_at }] }
 export const getLoanPayments = async (id) => (await api.get(`/loan-amortization/${id}/payments`)).data;
 
+// Documents on a loan (application, statement ...):
+// [{ id, file_url, extension, uploaded_by, created_at }].
+export const getLoanDocuments = async (id) => (await api.get(`/loan-amortization/${id}/documents`)).data;
+
+// files: File[] (PDF, photo, Word, Excel; up to 10 MB each, 10 at a time).
+// Returns the loan's documents.
+export const uploadLoanDocuments = async (id, files) => {
+  const form = new FormData();
+  files.forEach((f) => form.append("files", f));
+  return (await api.post(`/loan-amortization/${id}/documents`, form)).data;
+};
+
+export const deleteLoanDocument = async (id, fileId) =>
+  (await api.delete(`/loan-amortization/${id}/documents/${fileId}`)).data;
+
 // A payment made outside payroll.
 export const addLoanPayment = async (id, amount, note) =>
   (await api.post(`/loan-amortization/${id}/payments`, { amount, note })).data;
