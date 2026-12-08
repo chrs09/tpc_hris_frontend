@@ -42,16 +42,35 @@ const notifyLoadingChange = () => {
 api.interceptors.request.use((config) => {
   // Answered from the cache (apiCache.js): nothing to wait for.
   if (config.__cacheHit) return config;
+  config.__startedAt = performance.now();
   activeRequestCount += 1;
   notifyLoadingChange();
 
   return config;
 });
 
-const settleRequest = (config) => {
+// How long each request took, for the superadmin speed meter
+// (components/PerfMeter.jsx).
+const reportTiming = (config, status) => {
+  if (!config?.__startedAt) return;
+  window.dispatchEvent(
+    new CustomEvent("api-timing", {
+      detail: {
+        method: (config.method || "get").toUpperCase(),
+        url: (config.url || "").split("?")[0],
+        ms: Math.round(performance.now() - config.__startedAt),
+        status,
+        startedAt: config.__startedAt,
+      },
+    }),
+  );
+};
+
+const settleRequest = (config, status) => {
   if (config?.__cacheHit) return;
   activeRequestCount = Math.max(activeRequestCount - 1, 0);
   notifyLoadingChange();
+  reportTiming(config, status);
 };
 
 // While a superadmin is "viewing as" another user, that session is
@@ -87,11 +106,11 @@ api.interceptors.request.use((config) => {
 // ✅ Global response interceptor
 api.interceptors.response.use(
   (response) => {
-    settleRequest(response.config);
+    settleRequest(response.config, response.status);
     return response;
   },
   (error) => {
-    settleRequest(error.config);
+    settleRequest(error.config, error.response?.status || "failed");
 
     // A 401 from login / password reset is a wrong password or a bad link
     // (shown on that page), not an expired session.

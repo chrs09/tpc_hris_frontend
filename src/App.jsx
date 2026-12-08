@@ -5,6 +5,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import SessionExpiredModal from "./components/ui/SessionExpiredModal";
 import GlobalLoadingBar from "./components/ui/GlobalLoadingBar";
+import PerfMeter from "./components/PerfMeter";
 import DialogHost from "./components/ui/dialog/DialogHost";
 import ChangePassword from "./pages/ChangePassword";
 import { ForgotPasswordPage, ResetPasswordPage } from "./pages/Public/PasswordPages";
@@ -58,6 +59,8 @@ const App = () => {
   return (
     <>
       <GlobalLoadingBar />
+      {/* Speed meter on every screen (superadmin; Alt+P hides it). */}
+      <PerfMeter />
 
       <DialogHost />
 
