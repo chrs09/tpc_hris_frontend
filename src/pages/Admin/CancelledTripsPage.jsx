@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
 import DateInput from "../../components/ui/datePicker/DateInput";
 import StatusPill from "../../components/ui/statusPill/StatusPill";
 import { TABLE_HEAD, TABLE_ROW, TABLE_WRAP } from "../../components/ui/table/tableStyles";
-import { getCancelledTrips } from "../../api/adminTripManagement/cancelledTrips";
+import { getCancelledTrips, restoreCancelledTrip } from "../../api/adminTripManagement/cancelledTrips";
+import { promptDialog } from "../../components/ui/dialog/dialogService";
 
 const todayPH = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
 const daysAgo = (n) => {
@@ -81,6 +82,9 @@ export default function CancelledTripsPage() {
   const [perPage, setPerPage] = useState(20);
   const [data, setData] = useState({ items: [], total: 0, counts: {}, redispatched: 0 });
   const [loadedKey, setLoadedKey] = useState(null);
+  const [reload, setReload] = useState(0);
+  const [restoring, setRestoring] = useState(null);
+  const isSuperadmin = localStorage.getItem("role") === "superadmin";
   // A filter change starts again from page 1.
   const refilter = (setter) => (value) => {
     setter(value);
@@ -96,7 +100,7 @@ export default function CancelledTripsPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const requestKey = JSON.stringify([start, end, query, stage, page, perPage]);
+  const requestKey = JSON.stringify([start, end, query, stage, page, perPage, reload]);
   const loading = loadedKey !== requestKey;
 
   useEffect(() => {
@@ -116,6 +120,25 @@ export default function CancelledTripsPage() {
       alive = false;
     };
   }, [start, end, query, stage, page, perPage, requestKey]);
+
+  // Superadmin: put the trip back where it was when cancelled.
+  const restore = async (row) => {
+    const reason = await promptDialog(
+      `Restore ${row.trip_code || `trip #${row.id}`}? It goes back to where it was when cancelled (${row.stage.toLowerCase()}). Reason:`,
+    );
+    if (reason === null) return;
+    if (!reason.trim()) return toast.error("A reason is required.");
+    try {
+      setRestoring(row.id);
+      const res = await restoreCancelledTrip(row.id, reason.trim());
+      toast.success(res.message || "Trip restored.");
+      setReload((n) => n + 1);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to restore.");
+    } finally {
+      setRestoring(null);
+    }
+  };
 
   const allCount = Object.values(data.counts || {}).reduce((a, b) => a + b, 0);
   const pages = Math.max(1, Math.ceil(data.total / perPage));
@@ -172,19 +195,20 @@ export default function CancelledTripsPage() {
               <th className="px-4 py-3">Shipment no.</th>
               <th className="px-4 py-3">Driver</th>
               <th className="px-4 py-3">Dispatched</th>
-              <th className="px-4 py-3">Cancelled</th>
+              <th className="px-4 py-3">Cancelled by</th>
               <th className="px-4 py-3">Reason</th>
               <th className="px-4 py-3">Now on</th>
+              {isSuperadmin && <th className="px-4 py-3" />}
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-fg-subtle">Loading...</td>
+                <td colSpan={isSuperadmin ? 8 : 7} className="px-4 py-8 text-center text-fg-subtle">Loading...</td>
               </tr>
             ) : data.items.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-fg-subtle">
+                <td colSpan={isSuperadmin ? 8 : 7} className="px-4 py-8 text-center text-fg-subtle">
                   No cancelled trips match. Widen the dates or clear the search.
                 </td>
               </tr>
@@ -210,6 +234,22 @@ export default function CancelledTripsPage() {
                   <td className="px-4 py-3">
                     <NowOn leads={row.now_on} />
                   </td>
+                  {isSuperadmin && (
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => restore(row)}
+                        disabled={Boolean(row.restore_blocked) || restoring === row.id}
+                        title={row.restore_blocked || "Put the trip back where it was when cancelled"}
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <RotateCcw size={14} /> {restoring === row.id ? "Restoring..." : "Restore"}
+                      </button>
+                      {row.restore_blocked && (
+                        <p className="mt-1 max-w-[180px] text-xs text-fg-subtle">{row.restore_blocked}</p>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))
             )}
