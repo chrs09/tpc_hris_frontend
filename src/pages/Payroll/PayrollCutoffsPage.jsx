@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { addDays, format } from "date-fns";
 import toast from "react-hot-toast";
 import { getPayrollCutoffRules, savePayrollCutoffRule } from "../../api/payroll/payrollCutoffs";
 import {
@@ -27,6 +28,25 @@ const TYPES = [
   { key: "monthly", label: "Monthly", hint: "Once a month" },
 ];
 
+// Filing deadline (superadmin sets): corrections, trip review and trip
+// expenses for a cutoff close N days after it ends; approvers get more.
+const shortDate = (d) => format(d, "MMM d");
+const deadlineOf = (rule, cutoffEnd) => {
+  if (rule?.filing_close_days === null || rule?.filing_close_days === undefined || rule.filing_close_days === "")
+    return null;
+  const end = new Date(`${cutoffEnd}T00:00:00`);
+  const fileBy = addDays(end, Number(rule.filing_close_days));
+  return { fileBy, approveBy: addDays(fileBy, Number(rule.approval_extra_days || 0)) };
+};
+const describeDeadline = (rule) => {
+  const n = rule?.filing_close_days;
+  if (n === null || n === undefined || n === "") return null;
+  const v = Number(n);
+  const when = v === 0 ? "on the cutoff's last day" : v > 0 ? `${v} day${v === 1 ? "" : "s"} after the cutoff` : `${-v} day${v === -1 ? "" : "s"} before the cutoff ends`;
+  const extra = Number(rule.approval_extra_days || 0);
+  return `Filing closes ${when}${extra ? `; approvers +${extra} day${extra === 1 ? "" : "s"}` : ""}`;
+};
+
 const DEFAULT_RULE = {
   schedule_type: "semi_monthly",
   first_start_day: 1,
@@ -35,6 +55,8 @@ const DEFAULT_RULE = {
   second_payout_day: 15,
   week_start_day: 4,
   payout_offset_days: 3,
+  filing_close_days: null,
+  approval_extra_days: null,
 };
 
 // Payroll Groups -- departments paid by the same rule and cutoff, run as
@@ -198,8 +220,19 @@ export default function PayrollCutoffsPage() {
                       {current?.payoutDate && (
                         <p className="text-xs text-fg-subtle">Payout {current.payoutDate}</p>
                       )}
+                      {describeDeadline(rule) && (
+                        <p className="text-xs text-fg-subtle">{describeDeadline(rule)}</p>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-fg-muted">{current?.label || "-"}</td>
+                    <td className="px-4 py-3 text-fg-muted">
+                      {current?.label || "-"}
+                      {current && deadlineOf(rule, current.cutoffEnd) && (
+                        <p className="text-xs text-fg-subtle">
+                          File by {shortDate(deadlineOf(rule, current.cutoffEnd).fileBy)} · approve by{" "}
+                          {shortDate(deadlineOf(rule, current.cutoffEnd).approveBy)}
+                        </p>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       {canEditPage && (
                         <div className="inline-flex gap-2">
@@ -418,6 +451,7 @@ function GroupModal({ group, departments, onClose, onSaved }) {
 }
 
 function CutoffRuleModal({ department, initial, onClose, onSaved }) {
+  const isSuperadmin = localStorage.getItem("role") === "superadmin";
   const [rule, setRule] = useState({ ...DEFAULT_RULE, ...initial });
   const [saving, setSaving] = useState(false);
   const set = (field, value) => setRule((prev) => ({ ...prev, [field]: value }));
@@ -436,10 +470,17 @@ function CutoffRuleModal({ department, initial, onClose, onSaved }) {
 
   const preview = valid ? periodsFromRule(rule, 3) : [];
 
+  // "" while typing keeps the fields open; saved as 0.
+  const hasDeadline = rule.filing_close_days !== null && rule.filing_close_days !== undefined;
+
   const save = async () => {
     try {
       setSaving(true);
-      await savePayrollCutoffRule(department, rule);
+      await savePayrollCutoffRule(department, {
+        ...rule,
+        filing_close_days: hasDeadline ? Number(rule.filing_close_days || 0) : null,
+        approval_extra_days: hasDeadline ? Number(rule.approval_extra_days || 0) : null,
+      });
       toast.success(`Cutoff saved for ${department}.`);
       await onSaved();
       onClose();
@@ -585,6 +626,65 @@ function CutoffRuleModal({ department, initial, onClose, onSaved }) {
             </label>
           )}
 
+          <div className="rounded-xl border border-border p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-fg">Filing deadline</p>
+              <label className="flex items-center gap-2 text-xs text-fg-muted">
+                <input
+                  type="checkbox"
+                  checked={hasDeadline}
+                  disabled={!isSuperadmin}
+                  onChange={(e) =>
+                    setRule((prev) => ({
+                      ...prev,
+                      filing_close_days: e.target.checked ? 0 : null,
+                      approval_extra_days: e.target.checked ? 0 : null,
+                    }))
+                  }
+                />
+                Close filing after the cutoff
+              </label>
+            </div>
+            <p className="mt-1 text-[11px] text-fg-subtle">
+              Time corrections, trip corrections and trip expense liquidations for a cutoff
+              must be filed by the deadline; approvals (correction approvers, trip office /
+              finance review, trip expense review) get the extra days. Superadmin can still
+              file and approve after it.
+              {!isSuperadmin && " Only a superadmin can change this."}
+            </p>
+            {hasDeadline && (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <label className="text-sm font-medium text-fg-muted">
+                  Filing closes, days after cutoff end
+                  <input
+                    type="number"
+                    min={-31}
+                    max={31}
+                    disabled={!isSuperadmin}
+                    value={rule.filing_close_days}
+                    onChange={(e) => set("filing_close_days", num(e.target.value))}
+                    className={inputStyles}
+                  />
+                  <span className="mt-1 block text-[11px] font-normal text-fg-subtle">
+                    0 = last day of the cutoff; -3 = 3 days before it ends
+                  </span>
+                </label>
+                <label className="text-sm font-medium text-fg-muted">
+                  Approvers get extra days
+                  <input
+                    type="number"
+                    min={0}
+                    max={31}
+                    disabled={!isSuperadmin}
+                    value={rule.approval_extra_days ?? 0}
+                    onChange={(e) => set("approval_extra_days", num(e.target.value))}
+                    className={inputStyles}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
           <div className="rounded-xl border border-border bg-surface-hover p-3">
             <p className="text-xs font-semibold text-fg-muted">Preview</p>
             {preview.length ? (
@@ -592,6 +692,13 @@ function CutoffRuleModal({ department, initial, onClose, onSaved }) {
                 {preview.map((p) => (
                   <li key={p.cutoffStart}>
                     {p.label} <span className="text-fg-subtle">· paid {p.payoutDate}</span>
+                    {deadlineOf(rule, p.cutoffEnd) && (
+                      <span className="text-fg-subtle">
+                        {" "}
+                        · file by {shortDate(deadlineOf(rule, p.cutoffEnd).fileBy)} · approve by{" "}
+                        {shortDate(deadlineOf(rule, p.cutoffEnd).approveBy)}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

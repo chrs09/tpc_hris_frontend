@@ -69,6 +69,7 @@ import { fromISODate, toISODate } from "../../utils/isoDate";
 import { unpaidTripsWarning } from "../../utils/payroll/tripCheck";
 import { noTripWorkDays, tripPremiumFor } from "../../utils/payroll/tripPremium";
 import { TABLE_HEAD_STICKY } from "../../components/ui/table/tableStyles";
+import FilingStatusPanel from "../../components/payroll/FilingStatusPanel";
 
 /*
  * Government contribution lookup used by Admin payroll.
@@ -2304,6 +2305,13 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
           are no cutoff periods to show. Set it in Payroll &rarr; Payroll
           Groups.
         </div>
+      )}
+      {cutoffRule && department && (
+        <FilingStatusPanel
+          group={department}
+          dateFrom={activePeriod.cutoffStart}
+          dateTo={activePeriod.cutoffEnd}
+        />
       )}
       {cutoffRule && (
         <div className="text-xs text-fg-subtle">

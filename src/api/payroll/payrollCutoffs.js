@@ -29,3 +29,13 @@ export const getTripPeriods = async () => {
   const res = await api.get("/payroll-cutoffs/trip-periods");
   return res.data;
 };
+
+// What isn't cleared yet for a group's cutoff, with its filing deadline:
+// { filing: {file_by, approve_by, filing_open, approval_open} | null,
+//   time_corrections, trip_corrections, trips, trip_expenses (+ _count) }
+export const getFilingStatus = async (group, dateFrom, dateTo) => {
+  const res = await api.get("/payroll-cutoffs/filing-status", {
+    params: { group, date_from: dateFrom, date_to: dateTo },
+  });
+  return res.data;
+};
