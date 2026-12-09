@@ -141,6 +141,12 @@ export const MODULE_GROUPS = [
         path: "/dashboard/admin/route-rides",
       },
       {
+        // Who cancelled each trip; where its shipment number went.
+        key: "cancelled_trips",
+        label: "Cancelled Trips",
+        path: "/dashboard/admin/cancelled-trips",
+      },
+      {
         key: "trips",
         label: "Trip Approvals",
         path: "/dashboard/admin/trips",

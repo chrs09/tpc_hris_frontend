@@ -12,6 +12,7 @@ import TripBypassPage from "../Admin/TripBypass";
 import TripManualEntriesPage from "../Admin/TripManualEntries";
 import TripChargesPage from "../Admin/TripChargesPage";
 import RouteRidesPage from "../Admin/RouteRidesPage";
+import CancelledTripsPage from "../Admin/CancelledTripsPage";
 import FuelRequestsRedirect from "../Admin/FuelRequestsRedirect";
 import OrgChart from "../Admin/OrgChart";
 import CashAdvanceSettings from "../Admin/CashAdvanceSettings";
@@ -196,6 +197,7 @@ const Dashboard = () => {
           />
           <Route path="admin/trip-charges" element={<TripChargesPage />} />
           <Route path="admin/route-rides" element={<RouteRidesPage />} />
+          <Route path="admin/cancelled-trips" element={<CancelledTripsPage />} />
           <Route path="admin/stores" element={<StoreManagement />} />
           <Route path="admin/customer-chart" element={<CustomerChart />} />
           <Route path="applicants" element={<ApplicantsPage />} />

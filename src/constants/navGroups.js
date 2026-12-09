@@ -321,6 +321,14 @@ export function getNavGroups(role) {
           moduleKey: "trip_management.route_rides",
         },
         {
+          // Who cancelled each trip and which trip carries its shipment
+          // number now. Its own tick (or Trip Dashboard access).
+          label: "Cancelled Trips",
+          path: "/dashboard/admin/cancelled-trips",
+          roles: ["superadmin", "coordinator_admin", "coordinator"],
+          moduleKey: ["trip_management.cancelled_trips", "trip_management.trip_dashboard"],
+        },
+        {
           // Shipment control: request a change to a finished trip;
           // Finance approves (app/api/admin/trip_corrections.py).
           label: "Correction Requests",
