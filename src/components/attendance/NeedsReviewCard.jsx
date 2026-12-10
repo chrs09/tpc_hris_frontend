@@ -71,7 +71,7 @@ const NeedsReviewCard = () => {
   }, [items, dateKey]);
 
   return (
-    <div className="bg-surface rounded-2xl p-5 border border-border shadow-sm">
+    <div className="flex h-full flex-col bg-surface rounded-2xl p-5 border border-border shadow-sm">
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
           <AlertTriangle size={16} className="text-amber-500" />

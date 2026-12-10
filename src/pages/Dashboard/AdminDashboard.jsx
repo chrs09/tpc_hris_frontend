@@ -600,7 +600,7 @@ const AdminDashboard = () => {
       {(showNeedsReview || isSuperAdmin) && (
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
           {showNeedsReview && (
-            <div className="xl:col-span-1">
+            <div className="xl:col-span-1 flex flex-col">
               <NeedsReviewCard />
             </div>
           )}
