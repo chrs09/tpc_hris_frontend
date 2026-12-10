@@ -1,5 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { shrinkPhoto } from "../../utils/shrinkPhoto";
+import { Camera, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   CHARGED_TO,
@@ -836,6 +837,8 @@ export default function ExpenseDrawer({
     typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
   const takeReceiptPhoto = () =>
     usePhoneCamera ? phoneCameraRef.current?.click() : setCameraOpen(true);
+  // Or a photo already saved on the phone / computer.
+  const uploadRef = useRef(null);
   const onPhoneCameraPhoto = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -1050,21 +1053,40 @@ export default function ExpenseDrawer({
               <div className="flex flex-col gap-1.5">
                 {!detailsRO && (
                   <span className="text-xs text-fg-subtle">
-                    Take the receipt photo first: the fields below are filled from the receipt, with
+                    Take or upload the receipt photo first: the fields below are filled from the receipt, with
                     other possible values under each field.
                   </span>
                 )}
 
                 {!detailsRO && (
-                  <button
-                    type="button"
-                    disabled={saving || ocrLoading}
-                    onClick={takeReceiptPhoto}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-primary bg-primary/10 px-3 py-2.5 text-sm font-semibold text-primary hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {form.receiptImage ? "Retake receipt photo" : "Take receipt photo"}
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={saving || ocrLoading}
+                      onClick={takeReceiptPhoto}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-primary bg-primary/10 px-3 py-2.5 text-sm font-semibold text-primary hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Camera size={16} />
+                      {form.receiptImage ? "Retake photo" : "Take photo"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving || ocrLoading}
+                      onClick={() => uploadRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-primary bg-primary/10 px-3 py-2.5 text-sm font-semibold text-primary hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Upload size={16} />
+                      Upload file
+                    </button>
+                  </div>
                 )}
+                <input
+                  ref={uploadRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={onPhoneCameraPhoto}
+                />
                 <input
                   ref={phoneCameraRef}
                   type="file"

@@ -51,7 +51,7 @@ export default function GlobalLoadingBar() {
         <div
           role="status"
           aria-live="polite"
-          className="global-loading-overlay fixed inset-0 z-[9998] flex items-center justify-center bg-background/40 backdrop-blur-[3px]"
+          className="global-loading-overlay fixed inset-0 z-[9998] flex items-center justify-center bg-background/15 backdrop-blur-[1px]"
         >
           <div className="flex items-center gap-2 rounded-full border border-border bg-surface/90 px-5 py-3 shadow-lg">
             <span className="global-loading-dot h-2.5 w-2.5 rounded-full bg-primary" />
