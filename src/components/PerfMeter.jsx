@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Copy, Gauge, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
+import { isBackgroundUrl } from "../api/services/backgroundRequests";
 
 // Speed meter (top right, on every screen -- mounted in App.jsx):
 // frames per second, and how long the current page's requests took -- to find the pages
@@ -19,12 +20,7 @@ const MAX_HISTORY = 60;
 
 // Alert bells (Sidebar) fetch and poll on every page -- not the page's own
 // work, so they're listed apart and left out of the load time.
-const BACKGROUND = [
-  /(^|\/|-)alerts\/?$/,
-  /\/trip-manual-entries\/waiting\/?$/,
-  /\/cash-advance-requests\/for-my-approval\/?$/,
-];
-const isBackground = (url) => BACKGROUND.some((re) => re.test(url));
+const isBackground = isBackgroundUrl;
 // The page has loaded once nothing new starts within this long of the
 // previous request finishing; anything later (a click, a refresh) is
 // listed under "After load".

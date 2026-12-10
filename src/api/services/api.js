@@ -2,6 +2,7 @@ import axios from "axios";
 import { API_URL } from "../config";
 import { isImpersonating } from "../../utils/impersonation";
 import { installApiCache } from "./apiCache";
+import { isBackgroundUrl } from "./backgroundRequests";
 
 const api = axios.create({
   baseURL: API_URL,
@@ -30,11 +31,40 @@ api.interceptors.request.use((config) => {
  * "Saving..." label) - it's a page-wide "something is happening" cue.
  */
 let activeRequestCount = 0;
+// Of those, the ones someone is waiting on (the blur + dots overlay).
+// A request counts as "waited on" when it starts soon after a click / key
+// press (opening a page, a filter, a save), during the first app load, or
+// while other waited-on requests are still loading (a page's follow-up
+// calls). Timer refreshes (Trip Dashboard, truck board, kiosk) and the
+// alert bells don't blur the page.
+let foregroundCount = 0;
+let lastInteraction = 0;
+let lastForegroundEnd = 0;
+const INTERACTION_MS = 1500;
+const FIRST_LOAD_MS = 5000;
+if (typeof window !== "undefined") {
+  const mark = () => {
+    lastInteraction = performance.now();
+  };
+  window.addEventListener("pointerdown", mark, true);
+  window.addEventListener("keydown", mark, true);
+  window.addEventListener("popstate", mark);
+}
+const isWaitedOn = (config) => {
+  if (config.background || isBackgroundUrl(config.url)) return false;
+  const now = performance.now();
+  return (
+    now < FIRST_LOAD_MS ||
+    now - lastInteraction < INTERACTION_MS ||
+    foregroundCount > 0 ||
+    now - lastForegroundEnd < 300
+  );
+};
 
 const notifyLoadingChange = () => {
   window.dispatchEvent(
     new CustomEvent("api-loading-change", {
-      detail: { count: activeRequestCount },
+      detail: { count: activeRequestCount, foreground: foregroundCount },
     }),
   );
 };
@@ -43,7 +73,13 @@ api.interceptors.request.use((config) => {
   // Answered from the cache (apiCache.js): nothing to wait for.
   if (config.__cacheHit) return config;
   config.__startedAt = performance.now();
+  if (config.background || isBackgroundUrl(config.url)) {
+    config.__background = true;
+    return config;
+  }
+  config.__foreground = isWaitedOn(config);
   activeRequestCount += 1;
+  if (config.__foreground) foregroundCount += 1;
   notifyLoadingChange();
 
   return config;
@@ -68,8 +104,14 @@ const reportTiming = (config, status) => {
 
 const settleRequest = (config, status) => {
   if (config?.__cacheHit) return;
-  activeRequestCount = Math.max(activeRequestCount - 1, 0);
-  notifyLoadingChange();
+  if (config?.__startedAt && !config.__background) {
+    activeRequestCount = Math.max(activeRequestCount - 1, 0);
+    if (config.__foreground) {
+      foregroundCount = Math.max(foregroundCount - 1, 0);
+      lastForegroundEnd = performance.now();
+    }
+    notifyLoadingChange();
+  }
   reportTiming(config, status);
 };
 
