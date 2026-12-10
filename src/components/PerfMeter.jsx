@@ -17,6 +17,19 @@ const HIDDEN_KEY = "perfMeter.hidden";
 const ENABLED_KEY = "perfMeter.enabled";
 const MAX_HISTORY = 60;
 
+// Alert bells (Sidebar) fetch and poll on every page -- not the page's own
+// work, so they're listed apart and left out of the load time.
+const BACKGROUND = [
+  /(^|\/|-)alerts\/?$/,
+  /\/trip-manual-entries\/waiting\/?$/,
+  /\/cash-advance-requests\/for-my-approval\/?$/,
+];
+const isBackground = (url) => BACKGROUND.some((re) => re.test(url));
+// The page has loaded once nothing new starts within this long of the
+// previous request finishing; anything later (a click, a refresh) is
+// listed under "After load".
+const QUIET_MS = 1000;
+
 const tone = (ms) =>
   ms == null ? "text-fg-subtle" : ms < 500 ? "text-success" : ms < 1500 ? "text-warning" : "text-danger";
 const fpsTone = (fps) => (fps >= 50 ? "text-success" : fps >= 30 ? "text-warning" : "text-danger");
@@ -49,6 +62,27 @@ function useFps() {
     return () => cancelAnimationFrame(raf);
   }, []);
   return fps;
+}
+
+// Requests in the order they started: when (from opening the page), how long.
+function RequestList({ items, start0 }) {
+  return (
+    <ul className="space-y-0.5">
+      {items.map((r, i) => (
+        <li key={`${r.url}-${r.startedAt}-${i}`} className="flex items-center gap-2">
+          <span className="w-12 shrink-0 text-right tabular-nums text-fg-subtle" title="Started, from opening the page">
+            +{((r.startedAt - start0) / 1000).toFixed(1)}s
+          </span>
+          <span className={`w-14 shrink-0 text-right tabular-nums ${tone(r.ms)}`}>{secs(r.ms)}</span>
+          <span className="w-10 shrink-0 text-fg-subtle">{r.method}</span>
+          <span className="min-w-0 flex-1 truncate text-fg" title={r.url}>
+            {r.url}
+          </span>
+          {(typeof r.status !== "number" || r.status >= 400) && <span className="shrink-0 text-danger">{r.status}</span>}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export default function PerfMeter() {
@@ -95,20 +129,33 @@ export default function PerfMeter() {
 
   const fps = useFps();
 
-  // Page ready: from opening the page until its last request finished.
-  const readyMs = requests.length
-    ? Math.round(Math.max(...requests.map((r) => r.endAt)) - pageStartRef.current)
-    : null;
-  const slowest = requests.reduce((a, r) => (!a || r.ms > a.ms ? r : a), null);
+  // Split: background (bells) / the page's load / after load.
+  const start0 = pageStartRef.current;
+  const background = requests.filter((r) => isBackground(r.url));
+  const own = requests.filter((r) => !isBackground(r.url)).sort((a, b) => a.startedAt - b.startedAt);
+  const loadReqs = [];
+  const later = [];
+  let windowEnd = null;
+  for (const r of own) {
+    if (windowEnd === null || r.startedAt <= windowEnd + QUIET_MS) {
+      loadReqs.push(r);
+      windowEnd = Math.max(windowEnd ?? 0, r.endAt);
+    } else {
+      later.push(r);
+    }
+  }
+  // Page ready: from opening the page until its load requests finished.
+  const readyMs = windowEnd === null ? null : Math.round(windowEnd - start0);
+  const slowest = loadReqs.reduce((a, r) => (!a || r.ms > a.ms ? r : a), null);
 
   // Keep this page's numbers in the session list (one row per page).
   useEffect(() => {
-    if (!requests.length) return;
+    if (!loadReqs.length) return;
     setHistory((prev) => {
       const row = {
         page: location.pathname,
         readyMs,
-        count: requests.length,
+        count: loadReqs.length,
         slowestUrl: slowest ? `${slowest.method} ${slowest.url}` : null,
         slowestMs: slowest?.ms ?? null,
       };
@@ -161,7 +208,10 @@ export default function PerfMeter() {
           Load <span className={tone(readyMs)}>{secs(readyMs)}</span>
         </span>
         <span className="text-fg-subtle">|</span>
-        <span>{requests.length} req</span>
+        <span title={`${background.length} background (alert bells)`}>
+          {loadReqs.length} req
+          {background.length > 0 && <span className="text-fg-subtle"> +{background.length} bg</span>}
+        </span>
       </button>
 
       {open && (
@@ -196,25 +246,32 @@ export default function PerfMeter() {
               <p className="mb-1.5 text-fg-subtle">
                 {location.pathname} · loaded in <span className={tone(readyMs)}>{secs(readyMs)}</span>
               </p>
-              {requests.length === 0 ? (
-                <p className="text-fg-subtle">No requests yet.</p>
+              {loadReqs.length === 0 ? (
+                <p className="text-fg-subtle">No page requests yet.</p>
               ) : (
-                <ul className="space-y-0.5">
-                  {[...requests]
-                    .sort((a, b) => b.ms - a.ms)
-                    .map((r, i) => (
-                      <li key={`${r.url}-${r.startedAt}-${i}`} className="flex items-center gap-2">
-                        <span className={`w-14 shrink-0 text-right tabular-nums ${tone(r.ms)}`}>{secs(r.ms)}</span>
-                        <span className="w-10 shrink-0 text-fg-subtle">{r.method}</span>
-                        <span className="min-w-0 flex-1 truncate text-fg" title={r.url}>
-                          {r.url}
-                        </span>
-                        {(typeof r.status !== "number" || r.status >= 400) && <span className="shrink-0 text-danger">{r.status}</span>}
-                      </li>
-                    ))}
-                </ul>
+                <RequestList items={loadReqs} start0={start0} />
               )}
             </div>
+
+            {later.length > 0 && (
+              <div className="border-t border-border px-3 py-2">
+                <p className="mb-1 font-semibold text-fg">After load ({later.length})</p>
+                <p className="mb-1.5 text-fg-subtle">Clicks, filters and refreshes after the page was ready.</p>
+                <RequestList items={later} start0={start0} />
+              </div>
+            )}
+
+            {background.length > 0 && (
+              <details className="border-t border-border px-3 py-2">
+                <summary className="cursor-pointer font-semibold text-fg">
+                  Background: alert bells ({background.length})
+                </summary>
+                <p className="my-1.5 text-fg-subtle">
+                  Sent by the bells on every page and every 20–30 s. Not counted in Load.
+                </p>
+                <RequestList items={[...background].sort((a, b) => a.startedAt - b.startedAt)} start0={start0} />
+              </details>
+            )}
 
             <div className="border-t border-border px-3 py-2">
               <div className="mb-1 flex items-center justify-between">
@@ -258,7 +315,7 @@ export default function PerfMeter() {
             </div>
           </div>
           <p className="border-t border-border px-3 py-1.5 text-[10px] text-fg-subtle">
-            Green under 0.5 s · amber under 1.5 s · red slower. Load = until the page&apos;s last request finished.
+            Green under 0.5 s · amber under 1.5 s · red slower. Load = until the page&apos;s own requests finished (bells and later clicks left out). Each row: started at, took, request.
           </p>
         </div>
       )}

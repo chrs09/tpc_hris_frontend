@@ -42,6 +42,7 @@ import LeaveAlertsBell from "./leave/LeaveAlertsBell";
 import TripCancelAlertsBell from "./adminTrips/TripCancelAlertsBell";
 import LoanAlertsBell from "./finance/LoanAlertsBell";
 import AttendanceChangeAlertsBell from "./attendance/AttendanceChangeAlertsBell";
+import useIsDesktop from "../hooks/useIsDesktop";
 import toast from "react-hot-toast";
 
 // Icon components are kept here rather than in the shared navGroups data
@@ -66,6 +67,23 @@ const GROUP_ICONS = {
 
 const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
   const location = useLocation();
+  // The bells live in the phone top bar OR the desktop sidebar -- mounted
+  // in one place only. (CSS-hidden still mounts, so each bell would fetch
+  // and poll twice.) md = 768px, same as the md:hidden / md:flex below.
+  const isDesktop = useIsDesktop(768);
+  const bells = (
+    <>
+      <HubAlertsBell />
+      <CashAdvanceAlertsBell />
+      <ManualEntryAlertsBell />
+      <GeofenceAlertsBell />
+      <FuelRequestAlertsBell />
+      <LeaveAlertsBell />
+      <TripCancelAlertsBell />
+      <LoanAlertsBell />
+      <AttendanceChangeAlertsBell />
+    </>
+  );
 
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   // The dashboard's "More" shortcut opens the phone Menu.
@@ -249,15 +267,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
         )}
         {/* Alerts scroll sideways in their own lane so the title keeps its room. */}
         <div className="flex max-w-[58%] items-center gap-2.5 overflow-x-auto py-1 [scrollbar-width:none]">
-          <HubAlertsBell />
-          <CashAdvanceAlertsBell />
-          <ManualEntryAlertsBell />
-          <GeofenceAlertsBell />
-          <FuelRequestAlertsBell />
-          <LeaveAlertsBell />
-          <TripCancelAlertsBell />
-          <LoanAlertsBell />
-          <AttendanceChangeAlertsBell />
+          {!isDesktop && bells}
           <ThemeCustomizer />
         </div>
       </div>
@@ -382,31 +392,12 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
             isCollapsed ? "flex-col gap-3" : ""
           }`}
         >
-          {!isCollapsed && (
-            <div className="flex items-center gap-3">
-              <ThemeCustomizer />
-              <HubAlertsBell />
-              <CashAdvanceAlertsBell />
-              <ManualEntryAlertsBell />
-              <GeofenceAlertsBell />
-              <FuelRequestAlertsBell />
-              <LeaveAlertsBell />
-              <TripCancelAlertsBell />
-              <LoanAlertsBell />
-              <AttendanceChangeAlertsBell />
-            </div>
-          )}
-          {isCollapsed && (
-            <div className="flex flex-col items-center gap-3">
-              <HubAlertsBell />
-              <CashAdvanceAlertsBell />
-              <ManualEntryAlertsBell />
-              <GeofenceAlertsBell />
-              <FuelRequestAlertsBell />
-              <LeaveAlertsBell />
-              <TripCancelAlertsBell />
-              <LoanAlertsBell />
-              <AttendanceChangeAlertsBell />
+          {/* One container either way, so collapsing doesn't remount
+              (and refetch) the bells. */}
+          {isDesktop && (
+            <div className={isCollapsed ? "flex flex-col items-center gap-3" : "flex items-center gap-3"}>
+              {!isCollapsed && <ThemeCustomizer />}
+              {bells}
             </div>
           )}
         </div>
