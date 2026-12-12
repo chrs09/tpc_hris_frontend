@@ -78,3 +78,8 @@ export const generateEmploymentForm = async (applicantId) => {
   );
   return response.data;
 };
+
+// Convert to Employee's confirmation: the account role picked from the
+// department and that role's saved Role Access defaults (null = built-in).
+export const getConvertAccessPreview = async (department) =>
+  (await api.get("/admin/applicants/access-preview", { params: { department } })).data;

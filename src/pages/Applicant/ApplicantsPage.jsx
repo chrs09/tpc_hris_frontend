@@ -12,6 +12,8 @@ import {
   updateApplicantStatus,
 } from "../../api/adminApplicants";
 import { employeeRoleConvert } from "../../constants/employeeRole";
+import { getConvertAccessPreview } from "../../api/adminApplicants";
+import { ROLE_LABELS, roleAccessPreview } from "../../utils/roleAccessPreview";
 import DefaultThumbnail from "../../assets/logo/default/default-profile.jpg";
 import { alertDialog } from "../../components/ui/dialog/dialogService";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
@@ -421,11 +423,41 @@ function ConvertApplicantModal({
   onClose,
   onConfirm,
 }) {
+  // What the new account can open (role from the department + that role's
+  // Role Access defaults); Convert stays off until HR ticks that they
+  // checked it.
+  const [preview, setPreview] = useState(null); // { department, role, groups } | { department, error }
+  const [checked, setChecked] = useState({ department: null, ok: false });
+  const dept = department.trim();
+
+  useEffect(() => {
+    if (!isOpen || !dept) return;
+    let alive = true;
+    getConvertAccessPreview(dept)
+      .then((res) => {
+        if (alive) setPreview({ department: dept, role: res.role, groups: roleAccessPreview(res.role, res.saved) });
+      })
+      .catch((error) => {
+        if (alive)
+          setPreview({
+            department: dept,
+            error: error?.response?.data?.detail || "Couldn't load the pages this account can open.",
+          });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isOpen, dept]);
+
   if (!isOpen || !applicant) return null;
+
+  const current = preview?.department === dept ? preview : null;
+  const confirmed = checked.ok && checked.department === dept;
+  const pageCount = current?.groups?.reduce((n, g) => n + g.pages.length, 0) || 0;
 
   return (
     <div className="fixed inset-0 z-80 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-lg rounded-3xl bg-surface p-6 shadow-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-y-auto rounded-3xl bg-surface p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h3 className="text-xl font-bold text-fg">
@@ -488,6 +520,60 @@ function ConvertApplicantModal({
               className="w-full rounded-2xl border border-border bg-surface text-fg px-4 py-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </div>
+
+          {dept && (
+            <div className="rounded-2xl border border-border p-4">
+              {!current ? (
+                <p className="text-sm text-fg-subtle">Checking what this account can open...</p>
+              ) : current.error ? (
+                <p className="text-sm text-danger">{current.error}</p>
+              ) : (
+                <>
+                  <p className="text-sm text-fg">
+                    Their login gets the{" "}
+                    <span className="font-semibold">{ROLE_LABELS[current.role] || current.role}</span> role and can
+                    open {pageCount} page{pageCount === 1 ? "" : "s"}:
+                  </p>
+                  <div className="mt-3 max-h-56 space-y-3 overflow-y-auto pr-1">
+                    {current.groups.length === 0 ? (
+                      <p className="text-sm text-fg-subtle">No pages besides their own dashboard and profile.</p>
+                    ) : (
+                      current.groups.map((g) => (
+                        <div key={g.group}>
+                          <p className="text-xs font-semibold text-fg-muted">{g.group}</p>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            {g.pages.map((p) => (
+                              <span
+                                key={p.label}
+                                className="rounded-full border border-border bg-surface-hover px-2.5 py-1 text-xs text-fg"
+                              >
+                                {p.label}
+                                {p.readOnly && <span className="text-fg-subtle"> · view only</span>}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <p className="mt-3 text-xs text-fg-subtle">
+                    Approval pages are added later if they're made a head on the Org Chart. A superadmin can change
+                    this person's pages on the Org Chart, or every {ROLE_LABELS[current.role] || current.role}&apos;s
+                    on Administrator → Role Access.
+                  </p>
+                  <label className="mt-3 flex items-start gap-2 text-sm text-fg">
+                    <input
+                      type="checkbox"
+                      checked={confirmed}
+                      onChange={(e) => setChecked({ department: dept, ok: e.target.checked })}
+                      className="mt-0.5 h-4 w-4 accent-primary"
+                    />
+                    I checked the pages this account can open.
+                  </label>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="mt-6 flex justify-end gap-3">
@@ -500,7 +586,7 @@ function ConvertApplicantModal({
           </button>
           <button
             onClick={onConfirm}
-            disabled={converting || !department.trim()}
+            disabled={converting || !dept || !confirmed || !current?.groups}
             className="rounded-2xl bg-green-600 px-5 py-3 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {converting ? "Converting..." : "Convert"}

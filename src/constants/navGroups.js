@@ -619,6 +619,14 @@ export function getNavGroups(role) {
           moduleKey: "administrator.role_access",
         },
         {
+          // Read only: pick a person, see every page they can open and
+          // why. Superadmin, or the Org Chart tick.
+          label: "Access Review",
+          path: "/dashboard/access-review",
+          roles: ["superadmin"],
+          moduleKey: "administrator.access_review",
+        },
+        {
           label: "Cash Advance Settings",
           path: "/dashboard/cash-advance-settings",
           roles: ["superadmin"],

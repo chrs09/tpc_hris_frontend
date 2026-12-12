@@ -17,6 +17,7 @@ import FuelRequestsRedirect from "../Admin/FuelRequestsRedirect";
 import OrgChart from "../Admin/OrgChart";
 import CashAdvanceSettings from "../Admin/CashAdvanceSettings";
 import RoleAccess from "../Admin/RoleAccess";
+import AccessReview from "../Admin/AccessReview";
 import StoreManagement from "../Admin/StoreManagement";
 import CustomerChart from "../Admin/CustomerChart";
 import TripCorrections from "../Admin/TripCorrections";
@@ -170,6 +171,7 @@ const Dashboard = () => {
             element={<Navigate to="/dashboard/org-chart" replace />}
           />
           <Route path="role-access" element={<RoleAccess />} />
+          <Route path="access-review" element={<AccessReview />} />
           <Route
             path="overtime-approvals"
             element={<Navigate to="/dashboard/approvals?tab=overtime" replace />}

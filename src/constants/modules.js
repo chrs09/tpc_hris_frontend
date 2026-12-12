@@ -340,6 +340,8 @@ export const MODULE_GROUPS = [
       { key: "users", label: "Users", path: "/dashboard/users" },
       { key: "hierarchy", label: "Org Chart", path: "/dashboard/org-chart" },
       { key: "role_access", label: "Role Access", path: "/dashboard/role-access" },
+      // Read only: see any person's pages (changing them stays superadmin).
+      { key: "access_review", label: "Access Review", path: "/dashboard/access-review" },
       {
         key: "cash_advance_settings",
         label: "Cash Advance Settings",

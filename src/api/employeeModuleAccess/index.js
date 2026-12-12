@@ -69,3 +69,11 @@ export const resetEmployeeModuleAccess = async (employeeId) => {
   const res = await api.delete(`/employee-module-access/${employeeId}`);
   return res.data;
 };
+
+// Access Review (superadmin, or the Org Chart tick): every login account,
+// and one person's access -- see app/api/employee_module_access.py.
+export const getAccessReviewPeople = async () =>
+  (await api.get("/employee-module-access/review/people")).data;
+
+export const getAccessReviewPerson = async (userId) =>
+  (await api.get(`/employee-module-access/review/people/${userId}`)).data;
