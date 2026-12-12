@@ -127,15 +127,30 @@ export default function PayRunsPage() {
 
   const payoutOf = (key) => periods.find((p) => p.key === key)?.payoutDate || "";
 
-  const rows = useMemo(
-    () =>
-      (runs || []).filter(
+  // Latest pay date first (Dec 15, Dec 15, Dec 12, Dec 5, ...); same
+  // date -> later cutoff end, then group name. No pay date -> its cutoff end.
+  const rows = useMemo(() => {
+    const payDate = (run) => {
+      if (run.pay_date) return run.pay_date;
+      const rule = rules.find((r) => r.department === run.department);
+      const p = rule ? periodsFromRule(rule, 1, new Date(`${run.period_start}T00:00:00`))[0] : null;
+      return (p && p.cutoffStart === run.period_start ? p.payoutDate : null) || run.period_end || "";
+    };
+    return (runs || [])
+      .filter(
         (run) =>
           (status === "ALL" || run.status === status) &&
           matchesSearch(search, run.department, run.period_start, run.period_end, run.status),
-      ),
-    [runs, search, status],
-  );
+      )
+      .map((run) => ({ run, key: payDate(run) }))
+      .sort(
+        (a, b) =>
+          b.key.localeCompare(a.key) ||
+          (b.run.period_end || "").localeCompare(a.run.period_end || "") ||
+          (a.run.department || "").localeCompare(b.run.department || ""),
+      )
+      .map((x) => x.run);
+  }, [runs, search, status, rules]);
 
   const startNew = () => {
     const group = groups[0]?.name || "";
@@ -316,8 +331,8 @@ export default function PayRunsPage() {
         <table className="w-full min-w-[960px] text-sm">
           <thead className="bg-surface-hover text-xs uppercase tracking-wide text-fg-muted">
             <tr>
-              <th className="px-4 py-3 text-left font-medium">Cutoff</th>
               <th className="px-4 py-3 text-left font-medium">Pay date</th>
+              <th className="px-4 py-3 text-left font-medium">Cutoff</th>
               <th className="px-4 py-3 text-left font-medium">Payroll group</th>
               <th className="px-4 py-3 text-left font-medium">Status</th>
               <th className="px-4 py-3 text-right font-medium">Employees</th>
@@ -349,10 +364,10 @@ export default function PayRunsPage() {
                   className="border-t border-border hover:bg-surface-hover"
                 >
                   <td className="whitespace-nowrap px-4 py-3 font-semibold text-fg">
-                    {shortDate(run.period_start)} – {shortDate(run.period_end)}
+                    {payDateLabel(payDateOf(run))}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-fg-muted">
-                    {payDateLabel(payDateOf(run))}
+                    {shortDate(run.period_start)} – {shortDate(run.period_end)}
                   </td>
                   <td className="px-4 py-3 text-fg">{run.department}</td>
                   <td className="px-4 py-3">

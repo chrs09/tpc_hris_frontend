@@ -73,7 +73,7 @@ const when = (ev) =>
         hour: "numeric",
         minute: "2-digit",
       })
-    : ev.at_text || "Time not recorded";
+    : ev.at_text || "Date not recorded (older than System Logs keep, or changed outside the app)";
 
 const peso = (n) => `₱${Number(n).toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
 
