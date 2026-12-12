@@ -231,3 +231,10 @@ export const requestCashAdvanceException = async (requestId, { amount, payPeriod
   });
   return res.data;
 };
+
+// Superadmin only: everything that happened to one cash advance, oldest
+// first -- filed, each approval / rejection / exception, released, archived.
+export const getCashAdvanceLog = async (requestId) => {
+  const res = await api.get(`/cash-advance-requests/${requestId}/log`);
+  return res.data;
+};

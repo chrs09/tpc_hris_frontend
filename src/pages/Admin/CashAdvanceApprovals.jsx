@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
   approveCashAdvanceRequest,
@@ -45,6 +45,7 @@ import CashAdvanceTeamView from "../../components/cashAdvance/CashAdvanceTeamVie
 import { TABLE_HEAD, TABLE_ROW } from "../../components/ui/table/tableStyles";
 import Pill from "../../components/ui/statusPill/StatusPill";
 import BankAccountLine from "../../components/cashAdvance/BankAccountLine";
+import CashAdvanceLogModal, { CaRef } from "../../components/cashAdvance/CashAdvanceLog";
 
 const formatDateNeeded = (value) =>
   value
@@ -253,6 +254,9 @@ export default function CashAdvanceApprovals({ embedded = false }) {
   // single "Record Deduction" prompt now that deductions are meant to
   // eventually be connected to payroll too, not just manual entries.
   const [historyRequest, setHistoryRequest] = useState(null);
+  // Superadmin: the CA # opens that request's log (approvals / rejections).
+  const [logId, setLogId] = useState(null);
+  const closeLog = useCallback(() => setLogId(null), []);
   // Adjust form: { request, actual, reason } -- corrects what's owed to
   // the amount actually released.
   const [adjustForm, setAdjustForm] = useState(null);
@@ -698,7 +702,7 @@ export default function CashAdvanceApprovals({ embedded = false }) {
       label: "CA Ref",
       locked: true,
       tdClass: "py-4 whitespace-nowrap font-mono text-xs font-semibold text-primary",
-      render: (req) => req.reference_no || "—",
+      render: (req) => (req.reference_no ? <CaRef id={req.id} refNo={req.reference_no} onOpen={setLogId} /> : "—"),
     },
     { key: "employee", label: "Employee", locked: true, tdClass: "py-4 font-medium text-fg", render: (req) => req.employee_name },
     { key: "requested", label: "Requested", render: (req) => `₱${req.amount.toLocaleString()}` },
@@ -989,7 +993,7 @@ export default function CashAdvanceApprovals({ embedded = false }) {
                           <td className="px-4 py-3">
                             <p className="font-semibold text-fg">{req.employee_name}</p>
                             <p className="text-xs text-fg-subtle">
-                              {req.reference_no && <span className="font-mono font-semibold text-primary">{req.reference_no} · </span>}
+                              <CaRef id={req.id} refNo={req.reference_no} onOpen={setLogId} suffix=" · " className="font-mono font-semibold text-primary" />
                               Filed {new Date(req.created_at).toLocaleDateString()}
                             </p>
                             <BankAccountLine request={req} compact className="mt-1 max-w-xs" />
@@ -1092,7 +1096,7 @@ export default function CashAdvanceApprovals({ embedded = false }) {
                         {req.employee_name}
                       </p>
                       <p className="text-sm text-fg-subtle">
-                        {req.reference_no && <span className="font-mono font-semibold text-primary">{req.reference_no} · </span>}
+                        <CaRef id={req.id} refNo={req.reference_no} onOpen={setLogId} suffix=" · " className="font-mono font-semibold text-primary" />
                         Filed {new Date(req.created_at).toLocaleString()}
                       </p>
                     </div>
@@ -1489,7 +1493,9 @@ export default function CashAdvanceApprovals({ embedded = false }) {
                           </td>
                           <td className="px-4 py-3 text-xs text-fg-subtle">
                             {d.reference_no && (
-                              <p className="whitespace-nowrap font-mono font-semibold text-primary">{d.reference_no}</p>
+                              <p className="whitespace-nowrap font-mono font-semibold text-primary">
+                                <CaRef id={d.request_id} refNo={d.reference_no} onOpen={setLogId} />
+                              </p>
                             )}
                             ₱{d.request_amount.toLocaleString()}
                             {d.request_reason ? ` · ${d.request_reason}` : ""}
@@ -1684,11 +1690,12 @@ export default function CashAdvanceApprovals({ embedded = false }) {
                         <span className="font-semibold text-fg">
                           {request.employee_name}
                         </span>
-                        {request.reference_no && (
-                          <span className="ml-2 font-mono text-xs font-semibold text-primary">
-                            {request.reference_no}
-                          </span>
-                        )}
+                        <CaRef
+                          id={request.id}
+                          refNo={request.reference_no}
+                          onOpen={setLogId}
+                          className="ml-2 font-mono text-xs font-semibold text-primary"
+                        />
                         <span
                           className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${
                             request.is_opening_balance
@@ -1904,9 +1911,13 @@ export default function CashAdvanceApprovals({ embedded = false }) {
                   Transaction History
                 </h3>
                 <p className="mt-1 text-sm text-fg-subtle">
-                  {historyRequest.reference_no && (
-                    <span className="font-mono font-semibold text-primary">{historyRequest.reference_no} · </span>
-                  )}
+                  <CaRef
+                    id={historyRequest.id}
+                    refNo={historyRequest.reference_no}
+                    onOpen={setLogId}
+                    suffix=" · "
+                    className="font-mono font-semibold text-primary"
+                  />
                   {historyRequest.employee_name} · ₱
                   {historyRequest.remaining_balance.toLocaleString()}{" "}
                   remaining of ₱
@@ -2047,6 +2058,7 @@ export default function CashAdvanceApprovals({ embedded = false }) {
         </div>
       )}
       <ReceiptViewer request={viewingReceipt} onClose={() => setViewingReceipt(null)} />
+      {logId && <CashAdvanceLogModal key={logId} requestId={logId} onClose={closeLog} />}
       {exceptionFor && (
         <CashAdvanceExceptionModal
           request={exceptionFor}
