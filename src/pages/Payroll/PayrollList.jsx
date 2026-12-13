@@ -173,10 +173,18 @@ const PayrollList = () => {
   const [attendance, setAttendance] = useState([]);
   const [loading, setLoading] = useState(true);
   // Opened from Locked Payrolls: ?payroll=<group>&cutoff=<start>_<end>.
+  // ?preview=1 -> read-only "possible salary" preview (superadmin opens it
+  // from Payroll Overview): shows the live computed figures without letting
+  // anything be generated, saved, released or status-changed.
   const [openTarget] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    return { payroll: params.get("payroll"), cutoff: params.get("cutoff") };
+    return {
+      payroll: params.get("payroll"),
+      cutoff: params.get("cutoff"),
+      preview: params.get("preview") === "1",
+    };
   });
+  const previewOnly = openTarget.preview;
   const [department, setDepartment] = useState(openTarget.payroll || "Motorpool");
   const [searchEmployee, setSearchEmployee] = useState("");
   const [selectedPeriod, setSelectedPeriod] = useState(0);
@@ -603,7 +611,7 @@ const PayrollList = () => {
   // Released payslips of this payroll, keyed "employee id|segment" --
   // Release Payslip shows once it's Locked / Paid.
   const releasable = ["LOCKED", "PAID"].includes(payrollRun?.status);
-  const canRelease = releasable && Boolean(payrollRun?.my_steps?.release);
+  const canRelease = !previewOnly && releasable && Boolean(payrollRun?.my_steps?.release);
   const [releases, setReleases] = useState({});
   const [releasingKey, setReleasingKey] = useState(null);
   useEffect(() => {
@@ -710,9 +718,9 @@ const PayrollList = () => {
 
   // Figures can be saved only by someone with Org Chart -> Payroll ->
   // Prepare & Submit, and only until the payroll is approved.
-  const canPrepare = Boolean(payrollRun?.my_steps?.prepare);
+  const canPrepare = !previewOnly && Boolean(payrollRun?.my_steps?.prepare);
   // The run can still be generated (Draft / Generated) ...
-  const runEditable = Boolean(payrollRun?.can_generate);
+  const runEditable = !previewOnly && Boolean(payrollRun?.can_generate);
   // ... and the page shows the saved snapshot unless editing live figures.
   const showSnapshot = Boolean(snapshot?.rows) && !(editingLive && runEditable);
   const payrollEditable = runEditable && !showSnapshot;
@@ -2297,7 +2305,16 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
 
   return (
     <div className="space-y-6 p-6">
-      <SectionTabs group="Payroll" />
+      {!previewOnly && <SectionTabs group="Payroll" />}
+
+      {previewOnly && (
+        <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary">
+          <strong>Preview (read-only).</strong> These are live computed figures
+          for this cutoff — nothing is generated, saved, released or changed.
+          Possible salary only; real figures are saved when payroll is
+          generated on the Pay Runs page.
+        </div>
+      )}
 
       {cutoffRules && !cutoffRule && department && (
         <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
@@ -2521,7 +2538,7 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
         </div>
       </div>
 
-      {cutoffKey && department && (
+      {!previewOnly && cutoffKey && department && (
         <PayrollStatusBar
           run={payrollRun}
           department={department}
@@ -2531,7 +2548,7 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
       )}
 
       {/* Deductions step (at Generated, on the snapshot). */}
-      {payrollRun?.status === "GENERATED" && showSnapshot && snapshot?.rows && (
+      {!previewOnly && payrollRun?.status === "GENERATED" && showSnapshot && snapshot?.rows && (
         <DeductionsStep
           rows={snapshot.rows}
           run={payrollRun}
@@ -2545,7 +2562,7 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
       )}
 
       {/* Contributions step: SSS / PhilHealth / Pag-IBIG / tax only. */}
-      {["CONTRIBUTIONS", "HEAD_REVIEW"].includes(payrollRun?.status) && snapshot?.rows && (
+      {!previewOnly && ["CONTRIBUTIONS", "HEAD_REVIEW"].includes(payrollRun?.status) && snapshot?.rows && (
         <GovContributionsStep
           rows={snapshot.rows}
           editable={Boolean(payrollRun?.can_edit_contributions)}
