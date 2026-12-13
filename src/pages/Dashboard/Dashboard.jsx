@@ -18,6 +18,7 @@ import OrgChart from "../Admin/OrgChart";
 import CashAdvanceSettings from "../Admin/CashAdvanceSettings";
 import RoleAccess from "../Admin/RoleAccess";
 import AccessReview from "../Admin/AccessReview";
+import PayrollOverviewPage from "../Payroll/PayrollOverviewPage";
 import StoreManagement from "../Admin/StoreManagement";
 import CustomerChart from "../Admin/CustomerChart";
 import TripCorrections from "../Admin/TripCorrections";
@@ -150,6 +151,10 @@ const Dashboard = () => {
           <Route path="payroll" element={<PayrollGate />} />
           <Route path="payroll-cutoffs" element={<PayrollCutoffsPage />} />
           <Route path="payroll-locked" element={<LockedPayrollsPage />} />
+          {/* Superadmin-only payroll overview across all groups. Reachable
+              by URL (/dashboard/payroll-overview); intentionally not in the nav.
+              Page and backend both enforce superadmin. */}
+          <Route path="payroll-overview" element={<PayrollOverviewPage />} />
           <Route path="incentive-policies" element={<IncentivePoliciesPage />} />
           <Route path="incentive-runs" element={<IncentiveRunsPage />} />
           <Route path="incentive-reports" element={<IncentiveReportsPage />} />

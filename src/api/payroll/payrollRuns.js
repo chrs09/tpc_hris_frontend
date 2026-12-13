@@ -146,3 +146,18 @@ export const getMyPayslip = async (id) => {
   const res = await api.get(`/payroll-runs/my-payslips/${id}`);
   return res.data;
 };
+
+// Payroll overview (superadmin only): every pay run across all payroll
+// groups and statuses with grand totals (backend: payroll_view.py).
+export const getPayrollOverview = async () => {
+  const res = await api.get("/payroll/payroll-view");
+  return res.data;
+};
+
+// One run's full saved figures ({ rows, period, ... }), every employee.
+export const getPayrollOverviewSnapshot = async (department, cutoffPeriod) => {
+  const res = await api.get("/payroll/payroll-view/snapshot", {
+    params: { department, cutoff_period: cutoffPeriod },
+  });
+  return res.data;
+};
