@@ -95,6 +95,8 @@ export default function TripDocumentsView() {
   const [viewing, setViewing] = useState(null);
   const [pageSize, setPageSize] = useState(10);
   const [exporting, setExporting] = useState(false);
+  // Period by trip date, or by posted date (Finance's final approval).
+  const [dateBasis, setDateBasis] = useState("trip");
 
   // Shipment search: wait until typing pauses.
   useEffect(() => {
@@ -112,6 +114,7 @@ export default function TripDocumentsView() {
           date_from: dateFrom || undefined,
           date_to: dateTo || undefined,
           q: query || undefined,
+          date_basis: dateBasis === "posted" ? "posted" : undefined,
         });
         if (!cancelled) setData(res.data);
       } catch (err) {
@@ -124,7 +127,7 @@ export default function TripDocumentsView() {
     return () => {
       cancelled = true;
     };
-  }, [dateFrom, dateTo, query]);
+  }, [dateFrom, dateTo, query, dateBasis]);
 
   const statuses = data?.statuses || [];
   const trips = useMemo(() => data?.trips || [], [data]);
@@ -192,7 +195,7 @@ export default function TripDocumentsView() {
       await exportTripDocumentsExcel({
         trips: shown,
         tripNoOf,
-        period: periodLabel(dateFrom, dateTo),
+        period: `${dateBasis === "posted" ? "Posted " : ""}${periodLabel(dateFrom, dateTo)}`,
         filtersNote: notes.join(" · "),
       });
     } catch (err) {
@@ -277,6 +280,34 @@ export default function TripDocumentsView() {
             getOptionValue={(p) => p?.key}
           />
         </div>
+      </div>
+
+      {/* PERIOD BASIS: trip date or posted date */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-medium text-fg-subtle">Period is by</span>
+        {[
+          ["trip", "Trip date"],
+          ["posted", "Posted date"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => {
+              setDateBasis(key);
+              setPage(1);
+            }}
+            className={`rounded-full border px-3 py-1.5 font-semibold ${
+              dateBasis === key
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-fg-muted hover:bg-surface-hover"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        {dateBasis === "posted" && (
+          <span className="text-fg-subtle">Only posted trips: Finance's final approval falls in the period.</span>
+        )}
       </div>
 
       {/* STATUS CHIPS: numbered in flow order */}
@@ -364,7 +395,7 @@ export default function TripDocumentsView() {
         </p>
       ) : (
         <div className={TABLE_WRAP}>
-          <table className="w-full min-w-[1240px] text-sm">
+          <table className="w-full min-w-[1380px] text-sm">
             <thead className={TABLE_HEAD}>
               <tr className="text-left">
                 <th className="px-4 py-3">Trip date</th>
@@ -378,6 +409,9 @@ export default function TripDocumentsView() {
                 <th className="px-4 py-3">Outlets</th>
                 <th className="px-4 py-3">Responsible</th>
                 <th className="px-4 py-3">Since</th>
+                <th className="px-4 py-3" title="When the last approver (Finance) approved it">
+                  Posted date
+                </th>
                 <th className="px-4 py-3 text-right">Details</th>
               </tr>
             </thead>
@@ -470,6 +504,10 @@ export default function TripDocumentsView() {
                           {t.hours_waiting}h waiting
                         </span>
                       )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-fg-muted">
+                      {t.posted_at || "-"}
+                      {t.posted_by && <span className="block text-xs text-fg-subtle">by {t.posted_by}</span>}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button

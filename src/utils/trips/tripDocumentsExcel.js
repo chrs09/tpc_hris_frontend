@@ -30,6 +30,8 @@ const COLUMNS = [
   ["Now at", 30, (t) => tripStageText(t)],
   ["Responsible", 22, (t) => t.responsible || ""],
   ["Since", 22, (t) => t.since || ""],
+  ["Posted date", 22, (t) => t.posted_at || ""],
+  ["Posted by", 22, (t) => t.posted_by || ""],
   ["Hours waiting", 10, (t) => (t.hours_waiting != null ? t.hours_waiting : "")],
   ["Note", 36, (t) => t.note || ""],
 ];
@@ -41,7 +43,12 @@ const ordinal = (n) => {
 };
 
 // trips: the filtered list; tripNoOf(t): the trip-of-the-day number shown
-// on the page; period: "Oct 25 – Nov 24, 2026" style label.
+// on the page; period: "Oct 25 – Nov 24, 2026" style label. Rows are sorted
+// by trip code, then posted date.
+const byTripCode = (a, b) =>
+  (a.trip_code || "").localeCompare(b.trip_code || "", undefined, { numeric: true }) ||
+  (a.posted_date || "").localeCompare(b.posted_date || "");
+
 export async function exportTripDocumentsExcel({ trips, tripNoOf, period, filtersNote }) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Trip Documents", { views: [{ state: "frozen", ySplit: 3 }] });
@@ -65,7 +72,7 @@ export async function exportTripDocumentsExcel({ trips, tripNoOf, period, filter
   });
   head.height = 22;
 
-  trips.forEach((t) => {
+  [...trips].sort(byTripCode).forEach((t) => {
     const tripNo = ordinal(tripNoOf(t));
     const row = ws.addRow(COLUMNS.map(([, , get]) => get(t, tripNo)));
     row.eachCell({ includeEmpty: true }, (cell) => {
