@@ -2,8 +2,11 @@ import api from "../services/api";
 
 // scope "dashboard": the Trip Dashboard's cards, only the hubs this
 // person may see there (Org Chart -> Dashboard -> hubs).
-export const getAdminTripSummary = (scope) =>
-  api.get("/admin/trips/summary", { params: scope ? { scope } : {} });
+// tripGroup: the Trip Dashboard's CDC / CPDC filter (blank = all they see).
+export const getAdminTripSummary = (scope, tripGroup) =>
+  api.get("/admin/trips/summary", {
+    params: { scope: scope || undefined, trip_group: tripGroup || undefined },
+  });
 
 // params (optional): { cutoff } or { date_from, date_to } -- see
 // TripPeriodFilter (components/adminTrips/TripPeriodFilter.jsx).
@@ -13,10 +16,13 @@ export const getPendingTrips = (params = {}) => api.get("/admin/trips/pending", 
 // whatever driver-triggered step the trip is on right now (Checkout,
 // Arrived, Unloading, Delivered, Checkin) -- see CURRENT_STEP_LABELS
 // in app/api/admin/trips.py.
-export const getActiveTrips = () => api.get("/admin/trips/active");
+export const getActiveTrips = (tripGroup) =>
+  api.get("/admin/trips/active", { params: { trip_group: tripGroup || undefined } });
 
 // Dispatched trips the driver hasn't checked out (started) yet.
-export const getAssignedTrips = () => api.get("/admin/trips/assigned");
+// Each comes with is_overdue (not checked out 24h after dispatch).
+export const getAssignedTrips = (tripGroup) =>
+  api.get("/admin/trips/assigned", { params: { trip_group: tripGroup || undefined } });
 
 // Undo a dispatch: cancels a trip the driver hasn't started yet and
 // releases its vehicle/helpers. A reason is required.
@@ -158,12 +164,13 @@ export const acknowledgeHubAlert = (notificationId) =>
 // dateFrom / dateTo: trip date (PH) "YYYY-MM-DD", both inclusive. Also
 // returns trip_counts: how many were the driver's 1st / 2nd / 3rd / 4th+
 // trip of the day.
-export const getApprovalPipeline = ({ status, search, truckTypeId, dateFrom, dateTo, limit = 20, offset = 0 } = {}) =>
+export const getApprovalPipeline = ({ status, search, truckTypeId, tripGroup, dateFrom, dateTo, limit = 20, offset = 0 } = {}) =>
   api.get("/admin/trips/approval-pipeline", {
     params: {
       status: status || undefined,
       search: search?.trim() || undefined,
       truck_type_id: truckTypeId || undefined,
+      trip_group: tripGroup || undefined,
       date_from: dateFrom || undefined,
       date_to: dateTo || undefined,
       limit,

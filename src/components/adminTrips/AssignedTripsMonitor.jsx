@@ -43,6 +43,22 @@ const DestinationSteps = ({ destinations }) => {
   );
 };
 
+// Dispatch time, flagged Overdue when the driver still hasn't checked out
+// 24 hours after dispatch (is_overdue, from the server).
+const DispatchedAt = ({ trip }) => (
+  <div>
+    {trip.dispatched_at || "-"}
+    {trip.is_overdue && (
+      <span
+        className="mt-1 block w-fit rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger"
+        title="Not checked out 24 hours after dispatch"
+      >
+        Overdue · {Math.floor(trip.hours_since_dispatch || 0)}h
+      </span>
+    )}
+  </div>
+);
+
 const Detail = ({ label, children }) => (
   <div>
     <p className="text-xs font-medium text-fg-subtle">{label}</p>
@@ -132,7 +148,9 @@ const AssignedTripViewModal = ({
           <Detail label="Trip Category">{trip.trip_profile}</Detail>
           <Detail label="Origin">{trip.origin_store}</Detail>
           <Detail label="Dispatched By">{trip.dispatched_by_name}</Detail>
-          <Detail label="Dispatched At">{trip.dispatched_at}</Detail>
+          <Detail label="Dispatched At">
+            <DispatchedAt trip={trip} />
+          </Detail>
         </div>
 
         <Detail label="Shipment No.">
@@ -320,7 +338,9 @@ const AssignedTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPh
                   <td className="px-4 py-4">
                     {trip.dispatched_by_name || "-"}
                   </td>
-                  <td className="px-4 py-4">{trip.dispatched_at || "-"}</td>
+                  <td className="px-4 py-4">
+                    <DispatchedAt trip={trip} />
+                  </td>
                   <td className="px-4 py-4 text-right whitespace-nowrap">
                     <TripActions
                       trip={trip}
@@ -357,6 +377,11 @@ const AssignedTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPh
                     <p className="truncate text-sm font-semibold text-fg">
                       {trip.driver_name || "-"}
                       {trip.is_urgent && <span className="ml-1 text-[10px] font-bold text-danger">URGENT</span>}
+                      {trip.is_overdue && (
+                        <span className="ml-1 text-[10px] font-bold text-danger">
+                          OVERDUE {Math.floor(trip.hours_since_dispatch || 0)}h
+                        </span>
+                      )}
                     </p>
                     <p className="truncate text-xs text-fg-subtle">
                       <span className="uppercase">{trip.trip_code || "-"}</span> · {trip.ticket_no || "-"}
@@ -427,7 +452,7 @@ const AssignedTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPh
 
               <div className="mt-2 text-sm">
                 <span className="text-fg-muted block">Dispatched At</span>
-                {trip.dispatched_at || "-"}
+                <DispatchedAt trip={trip} />
               </div>
 
               <div className="mt-3">

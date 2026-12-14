@@ -138,7 +138,14 @@ const SourceBadge = ({ manual, routeRide = false, source }) =>
 // status filter and search. Filtering and paging run on the server.
 // truckTypeId: the dashboard's truck type filter (server-side; manual
 // route rides have no unit, so they're hidden while it's set).
-const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneViewChange, truckTypeId = null }) => {
+// tripGroup: the dashboard's CDC / CPDC filter (route rides hidden while set).
+const TripApprovalPipeline = ({
+  refreshKey = 0,
+  phoneView = "cards",
+  onPhoneViewChange,
+  truckTypeId = null,
+  tripGroup = "",
+}) => {
   const [status, setStatus] = useState("");
   const [viewingTrip, setViewingTrip] = useState(null);
   const [search, setSearch] = useState("");
@@ -189,12 +196,13 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
           status,
           search: debouncedSearch,
           truckTypeId,
+          tripGroup,
           dateFrom,
           dateTo,
           limit: pageSize,
           offset: (page - 1) * pageSize,
         }),
-        status || truckTypeId ? Promise.resolve([]) : getRouteRides().catch(() => []),
+        status || truckTypeId || tripGroup ? Promise.resolve([]) : getRouteRides().catch(() => []),
       ]);
       setData(res.data);
       setCanEditHelpers(Boolean(res.data?.can_edit_helpers));
@@ -213,12 +221,13 @@ const TripApprovalPipeline = ({ refreshKey = 0, phoneView = "cards", onPhoneView
     } finally {
       setLoading(false);
     }
-  }, [status, debouncedSearch, page, pageSize, truckTypeId, dateFrom, dateTo]);
+  }, [status, debouncedSearch, page, pageSize, truckTypeId, tripGroup, dateFrom, dateTo]);
 
-  // A new truck type filter starts again from page 1.
-  const [lastTruckTypeId, setLastTruckTypeId] = useState(truckTypeId);
-  if (lastTruckTypeId !== truckTypeId) {
-    setLastTruckTypeId(truckTypeId);
+  // A new truck type / CDC-CPDC filter starts again from page 1.
+  const filterKey = `${truckTypeId ?? ""}|${tripGroup}`;
+  const [lastFilterKey, setLastFilterKey] = useState(filterKey);
+  if (lastFilterKey !== filterKey) {
+    setLastFilterKey(filterKey);
     setPage(1);
   }
 
