@@ -35,12 +35,8 @@ const TripPremium = ({ trip }) =>
 
 const shortDate = (d) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-import {
-  approveOT,
-  getEmployeeOTHistory,
-} from "../../api/payroll/overtimeApproval";
+import { getEmployeeOTHistory } from "../../api/payroll/overtimeApproval";
 import { calculateAttendanceHours } from "../../utils/payroll/calculateAttendanceHours";
-import toast from "react-hot-toast";
 import { formatSSSRange } from "../../utils/payroll/sssContributionTable";
 
 const weekdayOf = (date) =>
@@ -62,7 +58,7 @@ const GapTableRow = ({ gap, date }) => (
       </div>
     </td>
     <td
-      colSpan={11}
+      colSpan={9}
       className={`border border-border px-3 py-2 text-center text-sm font-semibold ${
         gap === "missing" ? "text-danger" : "text-fg-subtle"
       }`}
@@ -97,9 +93,6 @@ const PayrollDetailModal = ({
   onClose,
   payroll,
   activePeriod,
-  onOTApproved,
-  // Approved / locked / paid payroll: view only.
-  readOnly = false,
 }) => {
   const [approvedOT, setApprovedOT] = useState({});
   useEffect(() => {
@@ -137,125 +130,14 @@ const PayrollDetailModal = ({
       loadApproval();
     }
   }, [isOpen, payroll, activePeriod]);
-  const approvedTotalValue =
-    payroll?.records?.reduce((sum, record) => {
-      let otHours = 0;
-
-      if (record.check_in_time_raw && record.check_out_time_raw) {
-        const checkIn = new Date(record.check_in_time_raw);
-
-        const checkOut = new Date(record.check_out_time_raw);
-
-        const result = calculateAttendanceHours({
-          checkIn,
-          checkOut,
-          schedule: payroll.employee?.schedule_template,
-          attendanceDate: record.attendance_date,
-          payrollType: payroll.employee?.payroll_type,
-        });
-
-        otHours = result.overtimeHours;
-      }
-
-      return sum + (approvedOT[record.id] ?? otHours);
-    }, 0) || 0;
-  const handleSaveOTApproval = async () => {
-    try {
-      const approvedTotal = payroll.records.reduce((sum, record) => {
-        let otHours = 0;
-
-        if (record.check_in_time_raw && record.check_out_time_raw) {
-          const checkIn = new Date(record.check_in_time_raw);
-
-          const checkOut = new Date(record.check_out_time_raw);
-
-          const result = calculateAttendanceHours({
-            checkIn,
-            checkOut,
-            schedule: payroll.employee?.schedule_template,
-            attendanceDate: record.attendance_date,
-            payrollType: payroll.employee?.payroll_type,
-          });
-
-          otHours = result.overtimeHours;
-        }
-
-        return sum + (approvedOT[record.id] ?? otHours);
-      }, 0);
-
-      const details = payroll.records
-        .filter(
-          (record) => record.check_in_time_raw && record.check_out_time_raw,
-        )
-        .map((record) => {
-          const checkIn = new Date(record.check_in_time_raw);
-
-          const checkOut = new Date(record.check_out_time_raw);
-
-          // let workedHours =
-          //   (checkOut - checkIn) /
-          //   1000 /
-          //   60 /
-          //   60;
-
-          // workedHours -= 1;
-
-          // workedHours = Math.max(
-          //   workedHours,
-          //   0
-          // );
-
-          // const detectedOT =
-          //   Math.max(
-          //     workedHours - 8,
-          //     0
-          //   );
-          const result = calculateAttendanceHours({
-            checkIn,
-            checkOut,
-            schedule: payroll.employee?.schedule_template,
-            attendanceDate: record.attendance_date,
-            payrollType: payroll.employee?.payroll_type,
-          });
-
-          const detectedOT = result.overtimeHours;
-
-          return {
-            attendance_id: record.id,
-
-            detected_ot_hours: detectedOT,
-
-            approved_ot_hours: approvedOT[record.id] ?? detectedOT,
-          };
-        });
-
-      await approveOT({
-        employee_id: payroll.employee.id,
-
-        cutoff_start: activePeriod.cutoffStart,
-
-        cutoff_end: activePeriod.cutoffEnd,
-
-        detected_ot_hours: payroll.otHours,
-
-        approved_ot_hours: approvedTotal,
-
-        remarks: "Approved via Payroll Detail Modal",
-
-        details,
-      });
-
-      toast.success("OT approved successfully");
-
-      await onOTApproved?.();
-
-      onClose();
-    } catch (err) {
-      console.error(err);
-
-      toast.error(err?.response?.data?.detail || "Failed to approve overtime");
-    }
-  };
+  // Approved OT comes from the OT approval workflow (Approvals -> Overtime),
+  // per day. An older HR "Approve OT" saved for this cutoff still overrides
+  // (it's what payroll pays), so then its per-day figures show instead.
+  const approvedOTFor = (record) =>
+    payroll?.otSource === "payroll"
+      ? Number(approvedOT[record.id] ?? 0)
+      : Number(payroll?.headApprovedOTByDate?.[record.attendance_date] ?? 0);
+  const approvedTotalValue = Number(payroll?.approvedOTHours ?? 0);
   if (!isOpen || !payroll) return null;
 
   const isTripBasedEmployee = payroll?.isTripBasedEmployee === true;
@@ -944,7 +826,7 @@ const PayrollDetailModal = ({
               {/* MOBILE: card list */}
               <div className="space-y-2 md:hidden">
                 {breakdownRows.map(
-                  ({ gap, date, record, result, workedHours, regularHours, otHours, hasAttendanceWarning }) => gap ? (
+                  ({ gap, date, record, result, regularHours, hasAttendanceWarning }) => gap ? (
                     <GapCard key={`gap-${date}`} gap={gap} date={date} />
                   ) : (
                     <div
@@ -1016,14 +898,7 @@ const PayrollDetailModal = ({
                         </p>
                       )}
 
-                      <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
-                        <div>
-                          <span className="text-xs text-fg-subtle">
-                            Hours Rendered
-                          </span>
-                          <p>{Number(workedHours || 0).toFixed(2)}</p>
-                        </div>
-
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
                         <div>
                           <span className="text-xs text-fg-subtle">
                             Regular Hours
@@ -1032,43 +907,12 @@ const PayrollDetailModal = ({
                         </div>
 
                         <div>
-                          <span className="text-xs text-fg-subtle">OT</span>
-                          <p>{Number(otHours || 0).toFixed(2)}</p>
-                        </div>
-                      </div>
-
-                      {otHours > 0 && (
-                        <div className="mt-2">
                           <span className="text-xs text-fg-subtle">
                             Approved OT
                           </span>
-                          <input
-                            type="number"
-                            min="0"
-                            max={otHours}
-                            step="0.25"
-                            value={approvedOT[record.id] ?? otHours}
-                            disabled={readOnly}
-                            onChange={(e) => {
-                              let value = Number(e.target.value);
-
-                              if (value < 0) {
-                                value = 0;
-                              }
-
-                              if (value > otHours) {
-                                value = otHours;
-                              }
-
-                              setApprovedOT((prev) => ({
-                                ...prev,
-                                [record.id]: value,
-                              }));
-                            }}
-                            className="mt-1 w-full border border-border rounded px-2 py-1 bg-surface text-fg"
-                          />
+                          <p>{approvedOTFor(record) > 0 ? approvedOTFor(record).toFixed(2) : "--"}</p>
                         </div>
-                      )}
+                      </div>
 
                       {(result.tardinessMinutes > 0 ||
                         result.undertimeMinutes > 0) && (
@@ -1125,9 +969,6 @@ const PayrollDetailModal = ({
 
                   <div className="grid grid-cols-2 gap-2 font-normal">
                     <span>
-                      Hours Rendered: {Number(tableTotals.rendered || 0).toFixed(2)}
-                    </span>
-                    <span>
                       Regular Hours: {Number(tableTotals.regular || 0).toFixed(2)}
                     </span>
                     {tableTotals.restDay > 0 && (
@@ -1135,9 +976,6 @@ const PayrollDetailModal = ({
                         Rest Day Hours: {tableTotals.restDay.toFixed(2)}
                       </span>
                     )}
-                    <span>
-                      OT: {Number(payroll.otHours || 0).toFixed(2)}
-                    </span>
                     <span>Approved OT: {approvedTotalValue.toFixed(2)}</span>
                   </div>
 
@@ -1186,14 +1024,9 @@ const PayrollDetailModal = ({
                       </th>
 
                       <th className="border border-border px-3 py-2 text-center">
-                        Hours Rendered
-                      </th>
-
-                      <th className="border border-border px-3 py-2 text-center">
                         Regular Hours
                       </th>
 
-                      <th className="border border-border px-3 py-2 text-center">OT</th>
                       <th className="border border-border px-3 py-2 text-center">
                         Approved OT
                       </th>
@@ -1215,9 +1048,7 @@ const PayrollDetailModal = ({
                         date,
                         record,
                         result,
-                        workedHours,
                         regularHours,
-                        otHours,
                         hasAttendanceWarning,
                       }) => gap ? (
                         <GapTableRow key={`gap-${date}`} gap={gap} date={date} />
@@ -1281,46 +1112,11 @@ const PayrollDetailModal = ({
                           </td>
 
                           <td className="border border-border px-3 py-2 text-center">
-                            {Number(workedHours || 0).toFixed(2)}
-                          </td>
-
-                          <td className="border border-border px-3 py-2 text-center">
                             {Number(regularHours || 0).toFixed(2)}
                           </td>
 
                           <td className="border border-border px-3 py-2 text-center">
-                            {Number(otHours || 0).toFixed(2)}
-                          </td>
-                          <td className="border border-border px-3 py-2 text-center">
-                            {otHours > 0 ? (
-                              <input
-                                type="number"
-                                min="0"
-                                max={otHours}
-                                step="0.25"
-                                value={approvedOT[record.id] ?? otHours}
-                            disabled={readOnly}
-                                onChange={(e) => {
-                                  let value = Number(e.target.value);
-
-                                  if (value < 0) {
-                                    value = 0;
-                                  }
-
-                                  if (value > otHours) {
-                                    value = otHours;
-                                  }
-
-                                  setApprovedOT((prev) => ({
-                                    ...prev,
-                                    [record.id]: value,
-                                  }));
-                                }}
-                                className="w-20 border border-border rounded px-2 py-1 text-center bg-surface text-fg"
-                              />
-                            ) : (
-                              "--"
-                            )}
+                            {approvedOTFor(record) > 0 ? approvedOTFor(record).toFixed(2) : "--"}
                           </td>
 
                           <td className="border border-border px-3 py-2 text-red-600">
@@ -1378,11 +1174,6 @@ const PayrollDetailModal = ({
                         )}
                       </td>
 
-                      {/* Hours Rendered */}
-                      <td className="border border-border px-3 py-2">
-                        {Number(tableTotals.rendered || 0).toFixed(2)}
-                      </td>
-
                       {/* Regular Hours */}
                       <td className="border border-border px-3 py-2">
                         {Number(tableTotals.regular || 0).toFixed(2)}
@@ -1391,11 +1182,6 @@ const PayrollDetailModal = ({
                             + {tableTotals.restDay.toFixed(2)} rest day
                           </span>
                         )}
-                      </td>
-
-                      {/* OT */}
-                      <td className="border border-border px-3 py-2">
-                        {Number(payroll.otHours || 0).toFixed(2)}
                       </td>
 
                       {/* Approved OT */}
@@ -1446,14 +1232,6 @@ const PayrollDetailModal = ({
 
         {/* Footer */}
         <div className="border-t border-border p-4 flex justify-end gap-2">
-          {!isTripBasedEmployee && !readOnly && (
-            <button
-              onClick={handleSaveOTApproval}
-              className="px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700"
-            >
-              Save OT Approval
-            </button>
-          )}
           <button
             onClick={onClose}
             className="px-4 py-2 rounded-lg bg-surface-hover hover:bg-surface-active"

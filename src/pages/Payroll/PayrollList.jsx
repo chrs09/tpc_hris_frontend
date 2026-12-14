@@ -1346,14 +1346,22 @@ const PayrollList = () => {
 
         // Sum of this employee's OvertimeRequest hours approved in
         // Approvals -> Overtime whose date falls inside this cutoff.
-        const headApprovedOTHours = headApprovedOTRequests
-          .filter(
-            (r) =>
-              r.employee_id === employee.id &&
-              r.ot_date >= activePeriod.cutoffStart &&
-              r.ot_date <= activePeriod.cutoffEnd,
-          )
-          .reduce((sum, r) => sum + (r.approved_hours || 0), 0);
+        const headApprovedInCutoff = headApprovedOTRequests.filter(
+          (r) =>
+            r.employee_id === employee.id &&
+            r.ot_date >= activePeriod.cutoffStart &&
+            r.ot_date <= activePeriod.cutoffEnd,
+        );
+        const headApprovedOTHours = headApprovedInCutoff.reduce(
+          (sum, r) => sum + (r.approved_hours || 0),
+          0,
+        );
+        // Per day, for the detail modal's Approved OT column.
+        const headApprovedOTByDate = {};
+        headApprovedInCutoff.forEach((r) => {
+          headApprovedOTByDate[r.ot_date] =
+            (headApprovedOTByDate[r.ot_date] || 0) + (r.approved_hours || 0);
+        });
 
         // OT that's paid: HR's own Approve OT figure for this cutoff when
         // there is one (it overrides), else the hours approved in
@@ -1855,6 +1863,7 @@ const PayrollList = () => {
 
           approvedOTHours,
           headApprovedOTHours,
+          headApprovedOTByDate,
 
           otSource,
           otStatus:
@@ -3529,10 +3538,6 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
         payroll={selectedPayroll}
         activePeriod={activePeriod}
         onClose={() => setSelectedPayroll(null)}
-        readOnly={!payrollEditable}
-        onOTApproved={async () => {
-          await loadOTApprovals();
-        }}
       />
       <PayslipModal
         isOpen={selectedPayslips.length > 0}
