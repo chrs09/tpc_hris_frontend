@@ -1689,7 +1689,7 @@ const PayrollList = () => {
         if (isTripBasedEmployee) {
           // Trips in the cutoff that aren't in tripBreakdown -- not
           // approved yet, or no attendance on that day.
-          const unpaidTrips = tripCheck.filter(
+          const notInPay = tripCheck.filter(
             (trip) =>
               trip.employee_id === employee.id &&
               (trip.route_ride_id
@@ -1698,6 +1698,10 @@ const PayrollList = () => {
               (!employee._segment ||
                 (trip.date >= employee._segment.from && trip.date <= employee._segment.to)),
           );
+          // Blocked shipments (superadmin only sees them) are never paid:
+          // listed apart, not as "not paid yet".
+          const unpaidTrips = notInPay.filter((trip) => !trip.blocked);
+          const blockedTrips = notInPay.filter((trip) => trip.blocked);
           const tripWarnings = [];
           // Work days (from the Trip-based schedule, else Mon-Sat) with no trip.
           const tripDays = noTripWorkDays({
@@ -1722,6 +1726,8 @@ const PayrollList = () => {
             isTripBasedEmployee: true,
 
             unpaidTrips,
+
+            blockedTrips,
 
             totalTrips,
 

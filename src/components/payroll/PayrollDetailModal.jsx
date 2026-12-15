@@ -818,6 +818,44 @@ const PayrollDetailModal = ({
                   </p>
                 </div>
               )}
+
+              {payroll.blockedTrips?.length > 0 && (
+                <div className="mt-5">
+                  <h3 className="font-semibold">
+                    Blocked shipments ({payroll.blockedTrips.length})
+                  </h3>
+                  <p className="mb-3 text-xs text-fg-muted">
+                    Blocked by superadmin (Payroll &gt; Blocked shipments): left out of
+                    this pay and of incentives. Only superadmins see this list.
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[640px] border border-border text-sm">
+                      <thead className="bg-surface-hover">
+                        <tr>
+                          <th className="border border-border px-3 py-2">Date</th>
+                          <th className="border border-border px-3 py-2">Ticket No</th>
+                          <th className="border border-border px-3 py-2">Plate Number</th>
+                          <th className="border border-border px-3 py-2">Rate Profile</th>
+                          <th className="border border-border px-3 py-2">Remarks</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {payroll.blockedTrips.map((trip) => (
+                          <tr key={`${trip.trip_id}-${trip.role}`} className="bg-danger/5">
+                            <td className="border border-border px-3 py-2 whitespace-nowrap">{trip.date}</td>
+                            <td className="border border-border px-3 py-2">{trip.ticket_no || "--"}</td>
+                            <td className="border border-border px-3 py-2">{trip.plate_number || "--"}</td>
+                            <td className="border border-border px-3 py-2">{trip.trip_rate_profile || "--"}</td>
+                            <td className="border border-border px-3 py-2 text-xs text-danger">
+                              {trip.blocked_reason || "Blocked by superadmin"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div>

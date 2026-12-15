@@ -79,7 +79,8 @@ export default function PayRunPrecheck({
 
   const items = useMemo(() => {
     const ids = new Set(employeeIds);
-    const trips = (tripCheck || []).filter((t) => ids.has(t.employee_id));
+    // Blocked shipments are never paid -- nothing to finish.
+    const trips = (tripCheck || []).filter((t) => ids.has(t.employee_id) && !t.blocked);
     const tripEntries = (statuses) =>
       trips
         .filter((t) => statuses.includes(t.status))
