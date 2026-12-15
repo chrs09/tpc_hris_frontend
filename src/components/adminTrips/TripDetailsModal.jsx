@@ -8,6 +8,7 @@ import { ChangeTripCategoryModal } from "./TripCategoryModals";
 import { canChangeTripCategory } from "../../api/adminTripManagement/tripCategory";
 import { ChangeTripDateModal, EditStepTimesModal } from "./TripDateModals";
 import { canChangeTripDate } from "../../api/adminTripManagement/tripDate";
+import BlockShipmentPanel from "../payroll/BlockShipmentPanel";
 
 // Trip Dashboard -> Trip Approval Status -> View: one trip's details at any
 // status, read-only -- helpers, Invoice / LM pages, stops and their photos,
@@ -614,6 +615,8 @@ export default function TripDetailsModal({ trip, onClose, fixMode = false, onFix
               )}
             </>
           )}
+          {/* Superadmin only: block a shipment (its whole trip) from payroll. */}
+          <BlockShipmentPanel tripId={trip.id} />
         </div>
 
         {fixMode && details && (

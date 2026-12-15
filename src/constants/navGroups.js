@@ -101,6 +101,13 @@ export function getNavGroups(role) {
           moduleKey: "payroll.payroll",
         },
         {
+          // Superadmin only: shipments whose trip is left out of pay runs
+          // and incentives.
+          label: "Blocked shipments",
+          path: "/dashboard/payroll-blocked-shipments",
+          roles: ["superadmin"],
+        },
+        {
           // Payroll groups: departments paid by the same rule and cutoff.
           label: "Payroll Groups",
           path: "/dashboard/payroll-cutoffs",
