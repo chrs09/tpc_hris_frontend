@@ -6,9 +6,12 @@ export const createEmployee = async (formData) => {
   return res.data;
 };
 // Get employee list
-export const employeeListUrl = (isActive = 1) => `/employees/?is_active=${isActive}`;
-export const getEmployeeList = async (isActive = 1) => {
-  const res = await api.get(employeeListUrl(isActive));
+export const employeeListUrl = (isActive = 1, { forPayroll = false } = {}) =>
+  `/employees/?is_active=${isActive}${forPayroll ? "&for_payroll=1" : ""}`;
+// forPayroll: the Payroll page -- people with Payroll access get the rates
+// too (other screens show pay only with the HRIS "View pay" tick).
+export const getEmployeeList = async (isActive = 1, options) => {
+  const res = await api.get(employeeListUrl(isActive, options));
 
   return res.data;
 };

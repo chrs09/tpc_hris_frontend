@@ -267,7 +267,7 @@ const PayrollList = () => {
 
         // Attendance loads per cutoff (below), not every record ever.
         const [employeeData, holidayData] = await Promise.all([
-          getEmployeeList(),
+          getEmployeeList(1, { forPayroll: true }),
           getHolidays(currentYear),
         ]);
 

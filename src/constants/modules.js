@@ -51,9 +51,9 @@ export const MODULE_GROUPS = [
         path: "/dashboard/government-contributions",
       },
       // Confidential data, not pages (backend app/services/confidential.py).
-      // Everyone always sees their own.
+      // Everyone always sees their own. Pay (rates, salaries) is
+      // superadmin-only, so it has no tick.
       { key: "reveal_ids", label: "Reveal bank and ID numbers (each reveal is logged)" },
-      { key: "view_pay", label: "View pay (rates, salaries)" },
       { key: "view_personal", label: "View personal data (birthday, address, family, contacts)" },
     ],
   },
