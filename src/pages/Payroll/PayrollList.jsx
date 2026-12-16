@@ -840,6 +840,26 @@ const PayrollList = () => {
     loadCashAdvanceInfo();
   }, [loadCashAdvanceInfo]);
 
+  // Deductions set at the Deductions step (cash advance, trip charges,
+  // loans, other) live in the snapshot. "Edit & regenerate" (also after a
+  // Return for corrections) starts from them instead of the suggested
+  // amounts, so Generate re-posts what was typed and the new snapshot keeps
+  // it. A value typed here this session still wins.
+  const snapshotDeductions = useMemo(() => {
+    const out = {};
+    (snapshot?.rows || []).forEach((row) => {
+      if (!row.deductionsEdited || !row.employee) return;
+      out[getAdjustmentKey(row.employee.adjId ?? row.employee.id, activePeriod)] = {
+        cashAdvance: Number(row.cashAdvance || 0),
+        tripCharge: Number(row.tripCharge || 0),
+        sssLoan: Number(row.sssLoan || 0),
+        pagibigLoan: Number(row.pagibigLoan || 0),
+        personalDeduction: Number(row.personalDeduction || 0),
+      };
+    });
+    return out;
+  }, [snapshot, activePeriod]);
+
   // Everyone in this pay run, calculated live from attendance / trips.
   // Generate saves these as the snapshot.
   const liveRows = useMemo(() => {
@@ -1453,7 +1473,7 @@ const PayrollList = () => {
 
         // ===== Manual entries (Others) =====
         const adjKey = getAdjustmentKey(employee.adjId ?? employee.id, activePeriod);
-        const adj = adjustments[adjKey] || {};
+        const adj = { ...snapshotDeductions[adjKey], ...adjustments[adjKey] };
 
         const others = Number(adj.others || 0);
         const othersNote = adj.othersNote || "";
@@ -1929,6 +1949,7 @@ const PayrollList = () => {
     activePeriod,
     otApprovals,
     adjustments,
+    snapshotDeductions,
     cashAdvanceInfo,
     tripChargeInfo,
     loanInfo,
