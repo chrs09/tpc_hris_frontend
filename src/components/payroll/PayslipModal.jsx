@@ -630,14 +630,13 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
               <SheetRow label="TOTAL DEDUCTIONS" value={formatCurrency(totalDeductions)} strong />
               {caBefore != null && (
                 <>
-                  <SheetRow label="Cash Advance Current" value={formatCurrency(caBefore)} strong />
+                  {/* As of this cutoff (backend cash_advance_payroll): owed
+                      before this pay, and what's left after it. Plain
+                      amounts -- brackets read like a negative number. */}
+                  <SheetRow label="CA Before This Pay" value={formatCurrency(caBefore)} strong />
                   <SheetRow
-                    label="Cash Advance Balance"
-                    value={
-                      cashAdvanceBalanceAfter
-                        ? `(${formatCurrency(cashAdvanceBalanceAfter)})`
-                        : formatCurrency(0)
-                    }
+                    label="CA Left After This Pay"
+                    value={formatCurrency(cashAdvanceBalanceAfter || 0)}
                     strong
                     red={Boolean(cashAdvanceBalanceAfter)}
                   />
