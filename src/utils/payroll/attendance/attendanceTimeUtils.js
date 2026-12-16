@@ -72,9 +72,13 @@ export function isFirstHalfAbsent(
     return false;
   }
 
+  // Clocked in at lunch or later: the whole morning half was missed.
+  // In after 1:00 PM is ALSO late from 1:00 (e.g. 1:13 PM = 1st half
+  // absent + 13 mins late) -- never late from the schedule's 8:00, which
+  // would count the lunch hour as late time.
   return (
     actualInMinutes >= LUNCH_BREAK_START_MINUTES &&
-    actualInMinutes < LUNCH_BREAK_END_MINUTES
+    actualInMinutes < scheduleOutMinutes
   );
 }
 

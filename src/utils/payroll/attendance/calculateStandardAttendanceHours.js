@@ -289,8 +289,11 @@ export function calculateStandardAttendanceHours({
   // ---------------------------------------------------
 
   if (firstHalfAbsent) {
+    // Afternoon work starts at 1:00 PM, or later when they came in after
+    // 1:00 (1:13 PM -> 5:00 PM = 3.78 hrs); nothing past the schedule out.
     const secondHalfWorkedMinutes = Math.max(
-      actualOutMinutes - AFTERNOON_SHIFT_START_MINUTES,
+      Math.min(actualOutMinutes, scheduleOutMinutes) -
+        Math.max(actualInMinutes, AFTERNOON_SHIFT_START_MINUTES),
       0,
     );
 
@@ -394,8 +397,10 @@ export function calculateStandardAttendanceHours({
   // ---------------------------------------------------
 
   if (firstHalfAbsent) {
-    // Arriving during lunch is not tardiness.
-    tardinessMinutes = 0;
+    // Arriving during lunch is not tardiness; arriving after 1:00 PM is
+    // late from 1:00 (1:13 PM = 13 mins), the morning being the half-day
+    // absence.
+    tardinessMinutes = Math.max(actualInMinutes - AFTERNOON_SHIFT_START_MINUTES, 0);
   }
 
   // ---------------------------------------------------
