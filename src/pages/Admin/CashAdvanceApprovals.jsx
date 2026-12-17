@@ -47,6 +47,10 @@ import Pill from "../../components/ui/statusPill/StatusPill";
 import BankAccountLine from "../../components/cashAdvance/BankAccountLine";
 import CashAdvanceLogModal, { CaRef } from "../../components/cashAdvance/CashAdvanceLog";
 
+// "Dec 31, 2026" or "Dec 15, 2026 and Dec 31, 2026"; "payday" if unknown.
+const formatPayDates = (dates) =>
+  dates?.length ? dates.map(formatDateNeeded).join(" and ") : "payday";
+
 const formatDateNeeded = (value) =>
   value
     ? new Date(`${value}T00:00:00`).toLocaleDateString("en-PH", {
@@ -232,9 +236,19 @@ export default function CashAdvanceApprovals({ embedded = false }) {
     ? Object.values(
         filteredBalances.reduce((acc, r) => {
           const key = r.employee_id ?? r.employee_name;
-          const row = acc[key] || { key, name: r.employee_name, count: 0, remaining: 0, refs: [] };
+          const row = acc[key] || {
+            key,
+            name: r.employee_name,
+            count: 0,
+            remaining: 0,
+            pending: 0,
+            payDates: new Set(),
+            refs: [],
+          };
           row.count += 1;
           row.remaining += Number(r.remaining_balance) || 0;
+          row.pending += Number(r.pending_deduction) || 0;
+          (r.pending_pay_dates || []).forEach((d) => row.payDates.add(d));
           if (r.reference_no) row.refs.push(r.reference_no);
           acc[key] = row;
           return acc;
@@ -1425,6 +1439,7 @@ export default function CashAdvanceApprovals({ embedded = false }) {
                         <th className="px-4 py-3">Employee</th>
                         <th className="px-4 py-3">Amount</th>
                         <th className="px-4 py-3">Source</th>
+                        <th className="px-4 py-3 whitespace-nowrap">Pay Date</th>
                         <th className="px-4 py-3">Balance After</th>
                         <th className="px-4 py-3">Cash Advance</th>
                         <th className="px-4 py-3">Recorded By</th>
@@ -1484,6 +1499,26 @@ export default function CashAdvanceApprovals({ embedded = false }) {
                               </div>
                             ) : (
                               <span className="text-fg-muted">Recorded by hand</span>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {d.source === "payroll" ? (
+                              <div>
+                                <span className="text-fg">
+                                  {d.pay_date ? formatDateNeeded(d.pay_date) : "—"}
+                                </span>
+                                {/* Outstanding Balances counts it once the
+                                    pay run is PAID. */}
+                                <p
+                                  className={`text-xs ${
+                                    d.credited ? "text-fg-subtle" : "font-medium text-warning"
+                                  }`}
+                                >
+                                  {d.credited ? "Credited" : "Credited when paid"}
+                                </p>
+                              </div>
+                            ) : (
+                              <span className="text-fg-subtle">—</span>
                             )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3">
@@ -1667,6 +1702,17 @@ export default function CashAdvanceApprovals({ embedded = false }) {
                       {t.count} {t.count === 1 ? "cash advance" : "cash advances"}
                       {t.refs.length ? ` · ${t.refs.join(", ")}` : ""}
                     </p>
+                    {t.pending > 0 && (
+                      <p className="mt-1 text-xs font-medium text-warning">
+                        ₱{t.pending.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{" "}
+                        to be deducted on {formatPayDates([...t.payDates].sort())} → ₱
+                        {Math.max(t.remaining - t.pending, 0).toLocaleString("en-PH", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}{" "}
+                        once that pay run is paid
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1789,6 +1835,14 @@ export default function CashAdvanceApprovals({ embedded = false }) {
                       per pay · {request.total_deducted.toLocaleString()}{" "}
                       deducted so far
                     </p>
+                    {/* From a pay run that isn't paid yet: taken off the
+                        balance on payday, not when the run is generated. */}
+                    {request.pending_deduction > 0 && (
+                      <p className="mt-1 text-xs font-medium text-warning">
+                        ₱{request.pending_deduction.toLocaleString()} to be deducted on{" "}
+                        {formatPayDates(request.pending_pay_dates)} (pay run not paid yet)
+                      </p>
+                    )}
 
                     {request.total_adjustment !== 0 && (
                       <p className="mt-1 text-xs font-semibold text-warning">
