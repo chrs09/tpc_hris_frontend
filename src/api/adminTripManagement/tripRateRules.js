@@ -22,3 +22,12 @@ export const deleteTripRateRule = async (id) => {
   const res = await api.delete(`/trip-rate-rules/${id}`);
   return res.data;
 };
+
+// Who added / changed / deleted which rate, newest first. With a rule id:
+// every change on that rate's lane (same category, truck, from and to).
+export const getTripRateRuleHistory = async (ruleId) => {
+  const res = await api.get("/trip-rate-rules/history", {
+    params: ruleId ? { rule_id: ruleId } : {},
+  });
+  return res.data;
+};

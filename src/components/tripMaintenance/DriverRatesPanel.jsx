@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { Download, History, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import RateHistoryModal from "./RateHistoryModal";
 import { exportDriverRates } from "../../utils/trips/tripRatesExcel";
 import { toast } from "react-hot-toast";
 import MaintenanceModal from "./MaintenanceModal";
@@ -90,6 +91,50 @@ const formatDate = (iso) =>
     year: "numeric",
   });
 
+// The day after a YYYY-MM-DD date.
+const nextDay = (iso) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+// The day before a YYYY-MM-DD date.
+const prevDay = (iso) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
+// Rates with the same category, truck, from and to are one lane; each of
+// its rows is a period, from its effective date to the day before the next.
+const laneKey = (r) =>
+  [
+    r.trip_rate_profile_id,
+    r.truck_type_id,
+    r.origin_store_id,
+    r.destination_area || "",
+    r.destination_store_id,
+  ].join("|");
+
+// History labels and values.
+const HISTORY_LABELS = {
+  category: "Category",
+  truck: "Truck",
+  from: "From",
+  to: "To",
+  effective_from: "Effective",
+  notes: "Notes",
+  ...Object.fromEntries(RATE_FIELDS),
+};
+const isRateField = (key) => RATE_FIELDS.some(([k]) => k === key);
+const historyValue = (key, value) => {
+  const blank = value === null || value === undefined || value === "";
+  if (isRateField(key)) return blank ? "category" : peso(value);
+  if (key === "effective_from") return blank ? "-" : formatDate(value);
+  if (key === "notes") return blank ? "(none)" : value;
+  return blank ? "Any" : String(value);
+};
+
 export default function DriverRatesPanel({ canEdit }) {
   const [rules, setRules] = useState([]);
   const [options, setOptions] = useState({
@@ -105,6 +150,10 @@ export default function DriverRatesPanel({ canEdit }) {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  // History modal: { rule } for one lane, { rule: null } for everything.
+  const [history, setHistory] = useState(null);
+  // Editing a locked lane: the new period starts after the lock.
+  const [newPeriodOf, setNewPeriodOf] = useState(null);
 
   const load = async () => {
     try {
@@ -139,24 +188,88 @@ export default function DriverRatesPanel({ canEdit }) {
     [rules, search],
   );
 
+  // One row per lane: the period in effect today (or the first upcoming
+  // one), with all its periods for the Periods window.
+  const lanes = useMemo(() => {
+    const now = today();
+    const groups = new Map();
+    for (const rule of filtered) {
+      const key = laneKey(rule);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(rule);
+    }
+    const list = [...groups.entries()].map(([key, group]) => {
+      const sorted = [...group].sort((a, b) =>
+        a.effective_from < b.effective_from ? -1 : a.effective_from > b.effective_from ? 1 : 0,
+      );
+      const current =
+        [...sorted].reverse().find((r) => r.effective_from <= now) || sorted[0];
+      const periods = sorted
+        .map((rule, i) => {
+          const locked = Boolean(lockedUntil && rule.effective_from <= lockedUntil);
+          const status =
+            rule.effective_from > now
+              ? "Upcoming"
+              : rule === current
+                ? "Current"
+                : locked
+                  ? "Locked"
+                  : "Past";
+          return {
+            ...rule,
+            until: sorted[i + 1] ? prevDay(sorted[i + 1].effective_from) : null,
+            locked,
+            status,
+          };
+        })
+        .reverse();
+      const upcoming = sorted.filter((r) => r.effective_from > now);
+      return { key, current, periods, upcoming };
+    });
+    return list.sort((a, b) =>
+      a.current.effective_from < b.current.effective_from
+        ? 1
+        : a.current.effective_from > b.current.effective_from
+          ? -1
+          : b.current.id - a.current.id,
+    );
+  }, [filtered, lockedUntil]);
+
   const openNew = () => {
     setEditing(null);
+    setNewPeriodOf(null);
     setForm({ ...EMPTY_FORM, effective_from: today() });
     setShowModal(true);
   };
 
+  const ruleForm = (rule) => ({
+    trip_rate_profile_id: rule.trip_rate_profile_id,
+    truck_type_id: rule.truck_type_id,
+    origin_store_id: rule.origin_store_id,
+    destination_area: rule.destination_area || "",
+    destination_store_id: rule.destination_store_id || null,
+    ...Object.fromEntries(RATE_FIELDS.map(([key]) => [key, rule[key] ?? ""])),
+    effective_from: rule.effective_from,
+    notes: rule.notes || "",
+  });
+
+  // A locked period stays as paid; editing the lane starts a new period
+  // the day after the locked payroll, which wins from that date on.
+  const openNewPeriod = (rule) => {
+    setEditing(null);
+    setNewPeriodOf(rule);
+    setForm({ ...ruleForm(rule), effective_from: nextDay(lockedUntil), notes: "" });
+    setShowModal(true);
+  };
+
   const openEdit = (rule) => {
+    if (isLocked(rule)) {
+      openNewPeriod(rule);
+      return;
+    }
+    setNewPeriodOf(null);
     setEditing(rule);
-    setForm({
-      trip_rate_profile_id: rule.trip_rate_profile_id,
-      truck_type_id: rule.truck_type_id,
-      origin_store_id: rule.origin_store_id,
-      destination_area: rule.destination_area || "",
-      destination_store_id: rule.destination_store_id || null,
-      ...Object.fromEntries(RATE_FIELDS.map(([key]) => [key, rule[key] ?? ""])),
-      effective_from: rule.effective_from,
-      notes: rule.notes || "",
-    });
+    setForm(ruleForm(rule));
     setShowModal(true);
   };
 
@@ -177,11 +290,19 @@ export default function DriverRatesPanel({ canEdit }) {
       toast.error("Pick the date this rate starts.");
       return;
     }
+    if (lockedUntil && payload.effective_from <= lockedUntil) {
+      toast.error(
+        `Payroll is locked up to ${formatDate(lockedUntil)}. Pick ${formatDate(nextDay(lockedUntil))} or later.`,
+      );
+      return;
+    }
     setSaving(true);
     try {
       if (editing) await updateTripRateRule(editing.id, payload);
       else await createTripRateRule(payload);
-      toast.success(editing ? "Rate updated" : "Rate added");
+      toast.success(
+        editing ? "Rate updated" : newPeriodOf ? `New period from ${formatDate(payload.effective_from)} added` : "Rate added",
+      );
       setShowModal(false);
       await load();
     } catch (err) {
@@ -256,8 +377,10 @@ export default function DriverRatesPanel({ canEdit }) {
         {lockedUntil && (
           <p className="mt-1 text-xs">
             <Lock size={12} className="mr-1 inline" />
-            Payroll is locked up to {formatDate(lockedUntil)} -- rates in effect by then can&apos;t be
-            changed. Add a new rate with a later date instead.
+            Payroll is locked up to {formatDate(lockedUntil)}. A lane&apos;s rate up to then stays as
+            paid; editing it starts a new period from {formatDate(nextDay(lockedUntil))}, and trips
+            from that date use it. Click <History size={12} className="inline" /> on a row to see
+            every period of that lane.
           </p>
         )}
       </div>
@@ -265,6 +388,14 @@ export default function DriverRatesPanel({ canEdit }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchInput value={search} onChange={setSearch} placeholder="Search rates..." />
         <div className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setHistory({ rule: null })}
+          className="flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-fg hover:bg-surface-hover"
+        >
+          <History size={18} />
+          History
+        </button>
         <button
           type="button"
           disabled={!filtered.length}
@@ -302,70 +433,96 @@ export default function DriverRatesPanel({ canEdit }) {
               ))}
               <th className="px-3 py-2">Effective</th>
               <th className="px-3 py-2">Notes</th>
-              {canEdit && <th className="px-3 py-2" />}
+              <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 && (
+            {lanes.length === 0 && (
               <tr>
                 <td
-                  colSpan={RATE_FIELDS.length + (canEdit ? 6 : 5)}
+                  colSpan={RATE_FIELDS.length + 6}
                   className="px-3 py-8 text-center text-fg-subtle"
                 >
                   No driver rates yet -- trips use their category&apos;s rate.
                 </td>
               </tr>
             )}
-            {filtered.map((rule) => {
-              const upcoming = rule.effective_from > today();
+            {lanes.map(({ key, current: rule, periods, upcoming }) => {
               const locked = isLocked(rule);
+              const isUpcoming = rule.effective_from > today();
+              const next = upcoming.find((r) => r.id !== rule.id);
               return (
-                <tr key={rule.id} className="border-t border-border">
+                <tr key={key} className="border-t border-border">
                   <td className="px-3 py-2">{rule.trip_rate_profile || "Any"}</td>
                   <td className="px-3 py-2">{rule.truck_type || "Any"}</td>
                   <td className="px-3 py-2">{lane(rule)}</td>
-                  {RATE_FIELDS.map(([key]) => (
-                    <td key={key} className="px-3 py-2 text-right font-semibold">
-                      {peso(rule[key]) ?? <span className="font-normal text-fg-subtle">category</span>}
+                  {RATE_FIELDS.map(([field]) => (
+                    <td key={field} className="px-3 py-2 text-right font-semibold">
+                      {peso(rule[field]) ?? <span className="font-normal text-fg-subtle">category</span>}
                     </td>
                   ))}
                   <td className="whitespace-nowrap px-3 py-2">
                     {formatDate(rule.effective_from)}
-                    {upcoming && (
+                    {isUpcoming && (
                       <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
                         Upcoming
                       </span>
                     )}
+                    {locked && (
+                      <span title="Paid up to the lock date" className="ml-1 inline-flex text-fg-subtle">
+                        <Lock size={12} />
+                      </span>
+                    )}
+                    {next && (
+                      <div className="text-[11px] text-primary">
+                        Next from {formatDate(next.effective_from)}
+                      </div>
+                    )}
+                    {periods.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setHistory({ rule, periods })}
+                        className="block text-[11px] text-fg-muted underline hover:text-fg"
+                      >
+                        {periods.length} periods
+                      </button>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-xs text-fg-muted">{rule.notes}</td>
-                  {canEdit && (
-                    <td className="whitespace-nowrap px-3 py-2 text-right">
-                      {locked ? (
-                        <span title="Used in locked payroll" className="inline-flex text-fg-subtle">
-                          <Lock size={16} />
-                        </span>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            title="Edit"
-                            onClick={() => openEdit(rule)}
-                            className="rounded-lg p-2 text-primary hover:bg-primary/10"
-                          >
-                            <Pencil size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            title="Delete"
-                            onClick={() => remove(rule)}
-                            className="rounded-lg p-2 text-danger hover:bg-danger/10"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  )}
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      title="Periods and history of this lane"
+                      onClick={() => setHistory({ rule, periods })}
+                      className="rounded-lg p-2 text-fg-muted hover:bg-surface-hover"
+                    >
+                      <History size={16} />
+                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        title={
+                          locked
+                            ? `Paid up to ${formatDate(lockedUntil)}. Edit to start a new period from ${formatDate(nextDay(lockedUntil))}`
+                            : "Edit"
+                        }
+                        onClick={() => openEdit(rule)}
+                        className="rounded-lg p-2 text-primary hover:bg-primary/10"
+                      >
+                        <Pencil size={16} />
+                      </button>
+                    )}
+                    {canEdit && !locked && (
+                      <button
+                        type="button"
+                        title="Delete"
+                        onClick={() => remove(rule)}
+                        className="rounded-lg p-2 text-danger hover:bg-danger/10"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </td>
                 </tr>
               );
             })}
@@ -376,16 +533,28 @@ export default function DriverRatesPanel({ canEdit }) {
       <MaintenanceModal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
-        title={editing ? "Edit Driver Rate" : "Add Driver Rate"}
+        title={editing ? "Edit Driver Rate" : newPeriodOf ? "New Rate Period" : "Add Driver Rate"}
         onSave={save}
         saveLabel={saving ? "Saving..." : "Save"}
       >
         <div className="space-y-4">
-          <p className="text-xs text-fg-subtle">
-            Leave a field on <em>Any</em> to match every trip. Pick only what makes this rate
-            different.
-          </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {newPeriodOf ? (
+            <p className="rounded-lg bg-primary/5 px-3 py-2 text-xs text-fg-muted">
+              <Lock size={12} className="mr-1 inline" />
+              This lane&apos;s rate is paid up to {formatDate(lockedUntil)} and stays as it was. The
+              rates below start a new period from the date you pick (
+              {formatDate(nextDay(lockedUntil))} or later).
+            </p>
+          ) : (
+            <p className="text-xs text-fg-subtle">
+              Leave a field on <em>Any</em> to match every trip. Pick only what makes this rate
+              different.
+            </p>
+          )}
+          <fieldset
+            disabled={Boolean(newPeriodOf)}
+            className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${newPeriodOf ? "pointer-events-none opacity-60" : ""}`}
+          >
             <div>
               <label className="mb-1 block text-sm font-medium">Trip category</label>
               <SearchSelect
@@ -429,7 +598,7 @@ export default function DriverRatesPanel({ canEdit }) {
                 }
               />
             </div>
-          </div>
+          </fieldset>
 
           <div className="grid grid-cols-2 gap-4">
             {RATE_FIELDS.map(([key, label]) => (
@@ -458,6 +627,7 @@ export default function DriverRatesPanel({ canEdit }) {
               <label className="mb-1 block text-sm font-medium">Effective from</label>
               <DateInput
                 value={form.effective_from}
+                min={lockedUntil ? nextDay(lockedUntil) : undefined}
                 onChange={(value) => setForm({ ...form, effective_from: value })}
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-fg"
               />
@@ -474,6 +644,26 @@ export default function DriverRatesPanel({ canEdit }) {
           </div>
         </div>
       </MaintenanceModal>
+
+      <RateHistoryModal
+        isOpen={Boolean(history)}
+        onClose={() => setHistory(null)}
+        rule={history?.rule}
+        labels={HISTORY_LABELS}
+        formatValue={historyValue}
+        periods={history?.periods || []}
+        rateFields={RATE_FIELDS}
+        canEdit={canEdit}
+        formatDate={formatDate}
+        onEditPeriod={(period) => {
+          setHistory(null);
+          openEdit(period);
+        }}
+        onDeletePeriod={(period) => {
+          setHistory(null);
+          remove(period);
+        }}
+      />
     </div>
   );
 }
