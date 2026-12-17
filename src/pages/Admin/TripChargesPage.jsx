@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { useSearchParams } from "react-router-dom";
 import SearchSelect from "../../components/SearchSelect";
 import { promptDialog } from "../../components/ui/dialog/dialogService";
 import useModuleAccess from "../../hooks/useModuleAccess";
@@ -11,6 +12,8 @@ import {
   getChargeEmployees,
   getTripCharges,
   lookupTrips,
+  noteTripCharge,
+  returnTripCharge,
   reviseTripCharge,
   saveTripChargeExplanation,
   recordTripChargeNotice,
@@ -36,6 +39,7 @@ const peso = (value) =>
 const STATUS_LABELS = {
   recorded: "Recorded",
   for_explanation: "For Explanation",
+  noted: "Noted · For Charging",
   approved: "Approved",
   settled: "Settled",
   cancelled: "Cancelled",
@@ -44,6 +48,7 @@ const STATUS_LABELS = {
 const STATUS_STYLES = {
   recorded: "bg-surface-active text-fg-muted",
   for_explanation: "bg-warning/15 text-warning",
+  noted: "bg-success/15 text-success",
   approved: "bg-primary/15 text-primary",
   settled: "bg-primary/15 text-primary",
   cancelled: "bg-danger/10 text-danger",
@@ -67,6 +72,8 @@ const ACTION_LABELS = {
   edited: "Edited",
   notice_recorded: "Notice given",
   explanation_saved: "Explanation saved",
+  noted: "Noted · for charging",
+  returned: "Returned to preparer",
   approved: "Approved",
   revised: "Revised",
   cancelled: "Cancelled",
@@ -743,6 +750,7 @@ function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) 
 function ChargeDetails({
   charge,
   canEdit,
+  canNote,
   canApprove,
   onClose,
   onChanged,
@@ -752,7 +760,9 @@ function ChargeDetails({
   const [busy, setBusy] = useState(false);
   const [explanations, setExplanations] = useState({});
   const isShortage = charge.charge_type === "shortage";
-  const open = ["recorded", "for_explanation"].includes(charge.status);
+  // Preparing: notice + explanations. Noted: waiting for the approver.
+  const preparing = ["recorded", "for_explanation"].includes(charge.status);
+  const open = preparing || charge.status === "noted";
 
   const run = async (action, message) => {
     setBusy(true);
@@ -773,6 +783,19 @@ function ChargeDetails({
     run(() => cancelTripCharge(charge.id, reason), "Charge cancelled.");
   };
 
+  const sendBack = async () => {
+    const reason = await promptDialog("Why is it going back to the preparer?");
+    if (reason === null) return;
+    run(() => returnTripCharge(charge.id, reason), "Returned to the preparer.");
+  };
+
+  // Prepared -> Noted -> Approved, with who did each.
+  const steps = [
+    { label: "Prepared", by: charge.created_by_name, done: true },
+    { label: "Noted · for charging", by: charge.noted_by_name, done: Boolean(charge.noted_by_name) },
+    { label: "Approved", by: charge.approved_by_name, done: Boolean(charge.approved_by_name) },
+  ];
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4">
       <div className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-3xl border border-border bg-surface p-5 shadow-lg sm:rounded-3xl">
@@ -792,6 +815,22 @@ function ChargeDetails({
             {STATUS_LABELS[charge.display_status]}
           </span>
         </div>
+
+        {charge.status !== "cancelled" && (
+          <ol className="grid grid-cols-3 gap-2 text-xs">
+            {steps.map((step) => (
+              <li
+                key={step.label}
+                className={`rounded-xl border px-3 py-2 ${step.done ? "border-primary/40 bg-primary/5" : "border-border"}`}
+              >
+                <p className={`font-semibold ${step.done ? "text-primary" : "text-fg-muted"}`}>
+                  {step.label}
+                </p>
+                <p className="text-fg-subtle">{step.done ? step.by || "--" : "Waiting"}</p>
+              </li>
+            ))}
+          </ol>
+        )}
 
         <div className="space-y-1 rounded-2xl border border-border p-4">
           {isShortage ? (
@@ -861,7 +900,7 @@ function ChargeDetails({
                   Refund due: {peso(a.refund_due)}
                 </p>
               )}
-              {open && canEdit && a.notified_at ? (
+              {preparing && canEdit && a.notified_at ? (
                 <div className="mt-2 flex items-start gap-2">
                   <textarea
                     rows={2}
@@ -947,7 +986,7 @@ function ChargeDetails({
               >
                 Edit
               </button>
-              {charge.chargeable_amount > 0 && (
+              {preparing && charge.chargeable_amount > 0 && (
                 <button
                   type="button"
                   disabled={busy}
@@ -959,7 +998,29 @@ function ChargeDetails({
               )}
             </>
           )}
-          {open && canApprove && (
+          {((preparing && canNote) || (charge.status === "noted" && canApprove)) && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={sendBack}
+              className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-fg"
+            >
+              Return
+            </button>
+          )}
+          {preparing && canNote && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                run(() => noteTripCharge(charge.id), "Noted for charging. Sent to the approver.")
+              }
+              className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+            >
+              {charge.chargeable_amount > 0 ? "Noted · For Charging" : "Noted · No Charge"}
+            </button>
+          )}
+          {charge.status === "noted" && canApprove && (
             <button
               type="button"
               disabled={busy}
@@ -1002,6 +1063,7 @@ function ChargeDetails({
 export default function TripChargesPage() {
   const { isSuperAdmin, canEdit: canEditKey, canEditModule } = useModuleAccess();
   const canEdit = isSuperAdmin || canEditKey("trip_management.trip_charges", EDIT_ROLES);
+  const canNote = canEditModule("trip_management.trip_charges_note");
   const canApprove = canEditModule("trip_management.trip_charges_approve");
 
   const [charges, setCharges] = useState([]);
@@ -1010,7 +1072,14 @@ export default function TripChargesPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
-  const [viewingId, setViewingId] = useState(null);
+  const [viewingId, setViewingIdState] = useState(null);
+  // ?charge=<id> (from the bell) opens that charge.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedId = Number(searchParams.get("charge")) || null;
+  const setViewingId = (id) => {
+    setViewingIdState(id);
+    if (linkedId) setSearchParams({}, { replace: true });
+  };
   // { initial, charge, revising }
   const [formState, setFormState] = useState(null);
 
@@ -1053,7 +1122,7 @@ export default function TripChargesPage() {
     });
   }, [charges, typeFilter, statusFilter, search]);
 
-  const viewing = charges.find((c) => c.id === viewingId);
+  const viewing = charges.find((c) => c.id === (viewingId ?? linkedId));
 
   return (
     <div className="space-y-5">
@@ -1172,6 +1241,7 @@ export default function TripChargesPage() {
         <ChargeDetails
           charge={viewing}
           canEdit={canEdit}
+          canNote={canNote}
           canApprove={canApprove}
           onClose={() => setViewingId(null)}
           onChanged={replaceCharge}

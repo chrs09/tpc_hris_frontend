@@ -195,6 +195,8 @@ export const MODULE_GROUPS = [
         label: "Trip Charges",
         path: "/dashboard/admin/trip-charges",
         children: [
+          // Prepare (the page itself) -> Note & mark for charging -> Approve.
+          { key: "trip_charges_note", label: "Note charges (for charging)" },
           { key: "trip_charges_approve", label: "Approve & Revise charges" },
         ],
       },

@@ -48,6 +48,18 @@ export const saveTripChargeExplanation = async (id, allocationId, explanation) =
   return res.data;
 };
 
+// Step 2: checked and marked for charging (Org Chart: Note charges).
+export const noteTripCharge = async (id, note) => {
+  const res = await api.post(`/admin/trip-charges/${id}/note`, { note });
+  return res.data;
+};
+
+// Back to the preparer with a reason (noter before noting, approver after).
+export const returnTripCharge = async (id, reason) => {
+  const res = await api.post(`/admin/trip-charges/${id}/return`, { reason });
+  return res.data;
+};
+
 export const approveTripCharge = async (id) => {
   const res = await api.post(`/admin/trip-charges/${id}/approve`);
   return res.data;
@@ -60,5 +72,11 @@ export const reviseTripCharge = async (id, payload) => {
 
 export const cancelTripCharge = async (id, reason) => {
   const res = await api.post(`/admin/trip-charges/${id}/cancel`, { reason });
+  return res.data;
+};
+
+// The bell: charges waiting on me (to note, to approve, or returned to me).
+export const getTripChargesWaiting = async () => {
+  const res = await api.get("/admin/trip-charges/waiting");
   return res.data;
 };
