@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { CalendarDays, Eye, List, X } from "lucide-react";
 import { statusColors } from "../../constants/statusColors";
 import useViewType from "../../hooks/useViewType";
+import ImageViewer from "../ui/ImageViewer";
 
 // My attendance as a month-style calendar (default) or the plain list.
 // start / end ("YYYY-MM-DD") are the period shown -- a payroll cutoff or a
@@ -71,6 +72,8 @@ function DayDetail({ date, record, correction, onClose }) {
     ["Time out", record?.check_out_time, record?.time_out_photo_url],
   ];
   const waitingOn = correction?.approval_steps?.find((s) => s.state === "current")?.name;
+  // The app's standard image modal (zoom, pan).
+  const [viewing, setViewing] = useState(null);
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
@@ -98,13 +101,18 @@ function DayDetail({ date, record, correction, onClose }) {
                   {label}: <span className="text-fg">{time || "--"}</span>
                 </p>
                 {url ? (
-                  <a href={url} target="_blank" rel="noreferrer" title="Open full size">
+                  <button
+                    type="button"
+                    onClick={() => setViewing({ src: url, title: `${formatDate(date)} · ${label} ${time || ""}`.trim() })}
+                    title="View and zoom"
+                    className="block w-full"
+                  >
                     <img
                       src={url}
                       alt={`${label} selfie`}
-                      className="aspect-square w-full rounded-lg border border-border object-cover"
+                      className="aspect-square w-full cursor-zoom-in rounded-lg border border-border object-cover"
                     />
-                  </a>
+                  </button>
                 ) : (
                   <div className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-border text-xs text-fg-subtle">
                     No photo
@@ -148,6 +156,15 @@ function DayDetail({ date, record, correction, onClose }) {
               </p>
             )}
           </div>
+        )}
+        {/* Inside the card: its clicks don't reach the backdrop's close. */}
+        {viewing && (
+          <ImageViewer
+            src={viewing.src}
+            alt={viewing.title}
+            title={viewing.title}
+            onClose={() => setViewing(null)}
+          />
         )}
       </div>
     </div>
