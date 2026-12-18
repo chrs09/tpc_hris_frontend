@@ -16,6 +16,7 @@ import UnitChoice from "./UnitChoice";
 import { unitCheck } from "../../utils/unitReasons";
 import ShipmentStorePairing from "./ShipmentStorePairing";
 import RouteRidePicker from "./RouteRidePicker";
+import SpecialRateFields from "./SpecialRateFields";
 import {
   assignRouteRide,
   getRouteRideHosts,
@@ -129,6 +130,10 @@ export default function StartTripForDriverCard({
   // Special trip: no shipment numbers -- the server gives it an
   // "ST-########" trip code instead.
   const [isSpecial, setIsSpecial] = useState(false);
+  // Special trip rate per trip (blank = the category / lane rate) + why.
+  const [specialDriverRate, setSpecialDriverRate] = useState("");
+  const [specialHelperRate, setSpecialHelperRate] = useState("");
+  const [specialRateNote, setSpecialRateNote] = useState("");
   const [selectedDestinationIds, setSelectedDestinationIds] = useState([]);
   // {"<shipment no>": [storeId, ...]} -- which store(s) each shipment goes to.
   const [shipmentStores, setShipmentStores] = useState({});
@@ -324,6 +329,8 @@ export default function StartTripForDriverCard({
         helper_count: selectedHelperIds.length,
         // The picked tier (a location can be in more than one).
         customer_tier_id: tierId && tierId !== "none" ? Number(tierId) : null,
+        // A special trip can go without a rate (the coordinator types it).
+        is_special: isSpecial,
       })
         .then((data) => !cancelled && setRatePreview({ ok: true, ...data }))
         .catch(
@@ -336,7 +343,7 @@ export default function StartTripForDriverCard({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [selectedDestinationIds, originStoreId, vehicleUnitId, selectedHelperIds.length, tierId]);
+  }, [selectedDestinationIds, originStoreId, vehicleUnitId, selectedHelperIds.length, tierId, isSpecial]);
 
   // e.g. "2 RK GEN. MERCHANDISE (WS)" -- profile is the store's channel
   // code (WS = Wholesaler, DP, KD, KA, PUP; see StoreProfile in
@@ -402,6 +409,9 @@ export default function StartTripForDriverCard({
     setShipmentNumbers([]);
     setShipmentNoInput("");
     setIsSpecial(false);
+    setSpecialDriverRate("");
+    setSpecialHelperRate("");
+    setSpecialRateNote("");
     setIsRouteRide(false);
     setIsReliefDriver(false);
     setHostTripId(null);
@@ -419,7 +429,16 @@ export default function StartTripForDriverCard({
     setIsUrgent(false);
   };
 
+  // Special trip rate: needed when the location has no rate; a reason
+  // whenever one is typed.
+  const specialTyped = isSpecial && (specialDriverRate !== "" || specialHelperRate !== "");
+  const specialOk =
+    !isSpecial ||
+    ((!ratePreview?.no_rate || specialDriverRate !== "") &&
+      (!specialTyped || specialRateNote.trim()));
+
   const canSubmit =
+    specialOk &&
     driverId &&
     originStoreId &&
     vehicleUnitId &&
@@ -457,6 +476,11 @@ export default function StartTripForDriverCard({
       if (selectedTier) formData.append("customer_tier_id", selectedTier.id);
       formData.append("shipment_no", JSON.stringify(isSpecial ? [] : shipmentNumbers));
       formData.append("is_special", isSpecial ? "true" : "false");
+      if (isSpecial) {
+        formData.append("special_driver_rate", specialDriverRate);
+        formData.append("special_helper_rate", specialHelperRate);
+        formData.append("special_rate_note", specialRateNote.trim());
+      }
       formData.append(
         "destination_store_ids",
         JSON.stringify(selectedDestinationIds),
@@ -985,7 +1009,9 @@ export default function StartTripForDriverCard({
                       : "border-danger/40 bg-danger/10 text-danger"
                   }`}
                 >
-                  {ratePreview.ok ? (
+                  {ratePreview.ok && ratePreview.no_rate ? (
+                    "This location has no rate -- type the special trip rate below."
+                  ) : ratePreview.ok ? (
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span>
                         Driver 1st trip pays{" "}
@@ -1001,6 +1027,20 @@ export default function StartTripForDriverCard({
                     ratePreview.message
                   )}
                 </div>
+              )}
+
+              {isSpecial && !isRouteRide && (
+                <SpecialRateFields
+                  driverRate={specialDriverRate}
+                  onDriverRate={setSpecialDriverRate}
+                  helperRate={specialHelperRate}
+                  onHelperRate={setSpecialHelperRate}
+                  note={specialRateNote}
+                  onNote={setSpecialRateNote}
+                  showHelper={selectedHelperIds.length > 0}
+                  required={Boolean(ratePreview?.no_rate)}
+                  inputClassName={inputStyles}
+                />
               )}
 
               {canEditPage && (

@@ -9,6 +9,10 @@ import { canChangeTripCategory } from "../../api/adminTripManagement/tripCategor
 import { ChangeTripDateModal, EditStepTimesModal } from "./TripDateModals";
 import { canChangeTripDate } from "../../api/adminTripManagement/tripDate";
 import BlockShipmentPanel from "../payroll/BlockShipmentPanel";
+import SpecialRateModal from "./SpecialRateModal";
+
+const peso = (v) =>
+  `₱${Number(v).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 // Trip Dashboard -> Trip Approval Status -> View: one trip's details at any
 // status, read-only -- helpers, Invoice / LM pages, stops and their photos,
@@ -245,6 +249,8 @@ export default function TripDetailsModal({ trip, onClose, fixMode = false, onFix
   const [canChangeDate, setCanChangeDate] = useState(false);
   const [changingDate, setChangingDate] = useState(false);
   const [editingSteps, setEditingSteps] = useState(false);
+  // Special trip (ST-): set / change its own rate.
+  const [settingRate, setSettingRate] = useState(false);
   useEffect(() => {
     if (fixMode) return;
     canChangeTripCategory().then(setCanChangeCategory).catch(() => setCanChangeCategory(false));
@@ -450,6 +456,61 @@ export default function TripDetailsModal({ trip, onClose, fixMode = false, onFix
                     />
                   )}
                 </Detail>
+                {details.is_special && (
+                  <Detail label="Special Trip Rate">
+                    <span className="inline-flex items-center gap-1.5">
+                      {details.special_driver_rate == null && details.special_helper_rate == null ? (
+                        <span className="text-fg-subtle">Not set (category rate)</span>
+                      ) : (
+                        <span>
+                          {details.special_driver_rate != null &&
+                            `Driver ${peso(details.special_driver_rate)}`}
+                          {details.special_driver_rate != null &&
+                            details.special_helper_rate != null &&
+                            " · "}
+                          {details.special_helper_rate != null &&
+                            `Helper ${peso(details.special_helper_rate)}`}
+                        </span>
+                      )}
+                      {details.can_set_special_rate && (
+                        <button
+                          type="button"
+                          onClick={() => setSettingRate(true)}
+                          title="Set this special trip's rate"
+                          aria-label="Set special trip rate"
+                          className="rounded p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-primary"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      )}
+                    </span>
+                    {details.special_rate_note && (
+                      <p
+                        className="text-xs text-fg-subtle"
+                        title={[details.special_rate_by, details.special_rate_at].filter(Boolean).join(" · ")}
+                      >
+                        {details.special_rate_note}
+                      </p>
+                    )}
+                    {settingRate && (
+                      <SpecialRateModal
+                        trip={{
+                          id: trip.id,
+                          trip_code: details.trip_code || trip.trip_code,
+                          special_driver_rate: details.special_driver_rate,
+                          special_helper_rate: details.special_helper_rate,
+                          special_rate_note: details.special_rate_note,
+                          helper_count: (details.helpers || []).length,
+                        }}
+                        onClose={() => setSettingRate(false)}
+                        onSaved={async () => {
+                          await reload();
+                          onUpdated?.();
+                        }}
+                      />
+                    )}
+                  </Detail>
+                )}
                 <Detail label="Origin">{details.origin_store}</Detail>
                 <Detail label="Started">
                   <span className="inline-flex items-center gap-1.5">

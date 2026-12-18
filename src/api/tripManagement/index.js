@@ -84,6 +84,18 @@ export const dispatchTrip = async (formData) => {
   }
 };
 
+// Special trip (ST- code): its rate per trip for the driver / each helper
+// (blank = the category / lane rate) and why -- any step, until its
+// payroll is locked.
+export const setSpecialTripRate = async (tripId, { driverRate, helperRate, note }) =>
+  (
+    await api.put(`/driver/trips/${tripId}/special-rate`, {
+      driver_rate: driverRate === "" ? null : driverRate,
+      helper_rate: helperRate === "" ? null : helperRate,
+      note,
+    })
+  ).data;
+
 // ========================================
 // CHECK IN
 // payload: { lat, long }

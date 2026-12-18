@@ -1144,6 +1144,8 @@ const PayrollList = () => {
                   const note = paidAsDriver
                     ? trip.driver_rate_note
                     : trip.helper_rate_note;
+                  // A special trip's typed rate replaces the category's.
+                  if (note === "Special trip rate") return note;
                   return [trip.rate_source, note].filter(Boolean).join(" · ");
                 })(),
 
