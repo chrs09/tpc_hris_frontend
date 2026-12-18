@@ -322,11 +322,13 @@ export default function DeliverySummary() {
       ) : loading || !data ? (
         <p className="py-10 text-center text-sm text-fg-subtle">Loading...</p>
       ) : tab === "summary" ? (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        // Three columns sharing rows (subgrid): titles, then controls, then
+        // the tables -- so the tables start and end at the same height.
+        <div className="grid grid-cols-1 gap-x-5 gap-y-3 xl:grid-cols-3 xl:grid-rows-[auto_auto_auto]">
           {/* DRIVERS */}
-          <div className="space-y-4">
+          <div className="grid gap-3 xl:row-span-3 xl:grid-rows-subgrid">
             <h2 className="text-center text-lg font-bold text-fg">DRIVERS</h2>
-            <div className="flex justify-center gap-1 text-xs">
+            <div className="flex items-end justify-center gap-1 text-xs">
               {[
                 ["by_driver", "By driver"],
                 ["sheet", "Like the sheet"],
@@ -345,57 +347,72 @@ export default function DeliverySummary() {
                 </button>
               ))}
             </div>
-            {driverLayout === "by_driver" ? (
-              <SheetTable
-                head={[
-                  "Count",
-                  `${rangeTitle(range)} · Driver`,
-                  ...driverMatrix.trucks,
-                  "Total Trips",
-                ]}
-                rows={driverMatrix.rows.map((r, i) => [
-                  i + 1,
-                  r.driver,
-                  ...driverMatrix.trucks.map((t) => r.counts[t] || "–"),
-                  r.total,
-                ])}
-                total={data.total_trips}
-              />
-            ) : (
-              driverBlocks.map((block) => (
+            <div>
+              {driverLayout === "by_driver" ? (
                 <SheetTable
-                  key={block.truck}
-                  head={["Count", `${rangeTitle(range)} · Driver`, "Type of Truck", "Total Trips"]}
-                  rows={block.rows.map((r, i) => [i + 1, r.driver, r.truck_type, r.trips])}
-                  total={block.rows.reduce((sum, r) => sum + r.trips, 0)}
+                  bodyClass={TABLE_HEIGHT}
+                  head={[
+                    "Count",
+                    `${rangeTitle(range)} · Driver`,
+                    ...driverMatrix.trucks,
+                    "Total Trips",
+                  ]}
+                  rows={driverMatrix.rows.map((r, i) => [
+                    i + 1,
+                    r.driver,
+                    ...driverMatrix.trucks.map((t) => r.counts[t] || "–"),
+                    r.total,
+                  ])}
+                  total={data.total_trips}
                 />
-              ))
-            )}
+              ) : (
+                <div className={`${TABLE_HEIGHT} space-y-4 overflow-y-auto`}>
+                  {driverBlocks.map((block) => (
+                    <SheetTable
+                      key={block.truck}
+                      bodyClass=""
+                      head={["Count", `${rangeTitle(range)} · Driver`, "Type of Truck", "Total Trips"]}
+                      rows={block.rows.map((r, i) => [i + 1, r.driver, r.truck_type, r.trips])}
+                      total={block.rows.reduce((sum, r) => sum + r.trips, 0)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* LOCATION + lookup */}
-          <div className="space-y-4">
+          {/* LOCATION, with the trip lookup on top */}
+          <div className="grid gap-3 xl:row-span-3 xl:grid-rows-subgrid">
             <h2 className="text-center text-lg font-bold text-fg">LOCATION</h2>
-            <SheetTable
-              head={[`${rangeTitle(range)} · Location`, "Type of Truck", "Total Trips"]}
-              rows={data.by_location.map((r) => [r.location, r.truck_type, r.trips])}
-              total={data.total_trips}
-            />
             <TripLookup data={data} />
-          </div>
-
-          {/* DAILY */}
-          <div className="space-y-4">
-            <h2 className="text-center text-lg font-bold text-fg">DAILY</h2>
-            {data.daily_table ? (
-              <DailyHubTable table={data.daily_table} />
-            ) : (
+            <div>
               <SheetTable
-                head={[`${rangeTitle(range)} · By Date`, "Location", "Total Trips"]}
-                rows={data.by_day.map((r) => [longDate(r.date), r.location, r.trips])}
+                bodyClass={TABLE_HEIGHT}
+                head={[`${rangeTitle(range)} · Location`, "Type of Truck", "Total Trips"]}
+                rows={data.by_location.map((r) => [r.location, r.truck_type, r.trips])}
                 total={data.total_trips}
               />
-            )}
+            </div>
+          </div>
+
+          {/* DAILY: newest date first */}
+          <div className="grid gap-3 xl:row-span-3 xl:grid-rows-subgrid">
+            <h2 className="text-center text-lg font-bold text-fg">DAILY</h2>
+            <div className="hidden xl:block" />
+            <div>
+              {data.daily_table ? (
+                <DailyHubTable table={data.daily_table} bodyClass={TABLE_HEIGHT} />
+              ) : (
+                <SheetTable
+                  bodyClass={TABLE_HEIGHT}
+                  head={[`${rangeTitle(range)} · By Date`, "Location", "Total Trips"]}
+                  rows={[...data.by_day]
+                    .sort((a, b) => b.date.localeCompare(a.date))
+                    .map((r) => [longDate(r.date), r.location, r.trips])}
+                  total={data.total_trips}
+                />
+              )}
+            </div>
           </div>
         </div>
       ) : (
@@ -459,10 +476,14 @@ export default function DeliverySummary() {
   );
 }
 
+// The three Summary tables share one height so they line up.
+const TABLE_HEIGHT = "h-[60vh]";
+
 // A summary block styled like the sheet: orange/green header, green total.
-const SheetTable = ({ head, rows, total }) => (
+// bodyClass: the scroll area's height ("" = no scroll of its own).
+const SheetTable = ({ head, rows, total, bodyClass = "max-h-[60vh]" }) => (
   <div className="overflow-hidden rounded-xl border border-border">
-    <div className="max-h-[60vh] overflow-y-auto">
+    <div className={`${bodyClass} overflow-y-auto`}>
       <table className="w-full text-sm text-fg">
         <thead className="sticky top-0">
           <tr>
@@ -501,7 +522,7 @@ const SheetTable = ({ head, rows, total }) => (
             </tr>
           )}
         </tbody>
-        <tfoot>
+        <tfoot className="sticky bottom-0">
           <tr className="bg-green-600 font-bold text-white">
             <td colSpan={head.length - 1} className="px-2 py-1.5 text-right">
               Total

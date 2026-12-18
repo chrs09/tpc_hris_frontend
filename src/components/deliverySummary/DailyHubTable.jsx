@@ -127,10 +127,15 @@ function TripsModal({ title, subtitle, trips, onClose }) {
   );
 }
 
-export default function DailyHubTable({ table }) {
+// bodyClass: the scroll area's height (the Summary tab gives all three
+// tables the same one so they line up).
+export default function DailyHubTable({ table, bodyClass = "max-h-[60vh]" }) {
   const [open, setOpen] = useState(null); // { date, key }
   if (!table) return null;
-  const { columns, rows } = table;
+  const { columns } = table;
+  // Newest first, so today is on top.
+  const rows = [...table.rows].sort((a, b) => b.date.localeCompare(a.date));
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
   const colTotals = Object.fromEntries(
     columns.map((c) => [
       c.key,
@@ -149,7 +154,7 @@ export default function DailyHubTable({ table }) {
   return (
     <>
       <div className="overflow-hidden rounded-xl border border-border">
-        <div className="max-h-[60vh] overflow-auto">
+        <div className={`${bodyClass} overflow-auto`}>
           <table className="w-full text-sm text-fg">
             <thead className="sticky top-0">
               <tr>
@@ -174,10 +179,17 @@ export default function DailyHubTable({ table }) {
               {rows.map((r) => (
                 <tr
                   key={r.date}
-                  className={`border-t border-border ${r.total ? "bg-green-500/10" : ""}`}
+                  className={`border-t border-border ${r.total ? "bg-green-500/10" : ""} ${
+                    r.date === today ? "outline outline-2 -outline-offset-2 outline-primary" : ""
+                  }`}
                 >
                   <td className="whitespace-nowrap px-2 py-1 text-center">
                     <b>{shortDate(r.date)}</b>{" "}
+                    {r.date === today && (
+                      <span className="rounded bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+                        Today
+                      </span>
+                    )}{" "}
                     <span className="text-[11px] text-fg-subtle">
                       {weekday(r.date)}
                     </span>
@@ -201,7 +213,7 @@ export default function DailyHubTable({ table }) {
                 </tr>
               ))}
             </tbody>
-            <tfoot>
+            <tfoot className="sticky bottom-0">
               <tr className="bg-green-600 font-bold text-white">
                 <td className="px-2 py-1.5 text-center">Total</td>
                 {columns.map((c) => (
