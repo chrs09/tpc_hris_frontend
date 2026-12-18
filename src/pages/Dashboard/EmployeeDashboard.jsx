@@ -159,6 +159,7 @@ const EmployeeDashboard = () => {
   ) : (
     <AttendanceHistoryList
       records={attendance}
+      corrections={corrections}
       start={`${selectedMonth}-01`}
       end={format(endOfMonth(selectedMonthDate), "yyyy-MM-dd")}
     />

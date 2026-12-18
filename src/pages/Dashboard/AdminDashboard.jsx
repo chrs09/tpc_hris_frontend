@@ -760,6 +760,7 @@ const AdminDashboard = () => {
             ) : (
               <AttendanceHistoryList
                 records={myAttendance}
+                corrections={myCorrections}
                 start={myCutoffs[myCutoffIndex]?.start}
                 end={myCutoffs[myCutoffIndex]?.end}
               />
