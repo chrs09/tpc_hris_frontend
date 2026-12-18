@@ -1081,19 +1081,20 @@ const PayrollList = () => {
               // share of this only (not the allowance or other).
               let basicKey = null;
 
+              // Their role on this trip decides the rate (a helper who
+              // drove as relief driver gets the driver rate); older data
+              // without a role falls back to the payroll group. The rate,
+              // its note and its parts all follow this.
+              const paidAsDriver =
+                trip.role === "driver" ||
+                (trip.role !== "helper" && driverPaid(employee.department));
+
               // Route ride (rode along, or Route Ride Manual): paid like a
               // driver trip of that category (Driver 1st / Next with their
               // other trips that day) -- or the typed amount per ride.
               if (trip.role === "route_rider" && trip.route_ride_amount != null) {
                 rate = Number(trip.route_ride_amount);
-              } else if (
-                trip.role === "route_rider" ||
-                // Their role on this trip decides the rate (a helper who
-                // drove as relief driver gets the driver rate); older
-                // data without a role falls back to the payroll group.
-                trip.role === "driver" ||
-                (trip.role !== "helper" && driverPaid(employee.department))
-              ) {
+              } else if (trip.role === "route_rider" || paidAsDriver) {
                 rate = isFirstTrip
                   ? Number(trip.driver_first_trip_rate || 0)
                   : Number(trip.driver_next_trip_rate || 0);
@@ -1140,7 +1141,7 @@ const PayrollList = () => {
                 // a 2-helper trip with only 1 helper pays the 1-helper rates.
                 rate_source: (() => {
                   if (trip.role === "route_rider") return trip.rate_source;
-                  const note = driverPaid(employee.department)
+                  const note = paidAsDriver
                     ? trip.driver_rate_note
                     : trip.helper_rate_note;
                   return [trip.rate_source, note].filter(Boolean).join(" · ");
@@ -1159,7 +1160,7 @@ const PayrollList = () => {
                 // others are basic + other.
                 rateParts: (() => {
                   if (trip.role === "route_rider") return null;
-                  const isDriver = driverPaid(employee.department);
+                  const isDriver = paidAsDriver;
                   const [basicKey, allowanceKey, otherKey] = isDriver
                     ? isFirstTrip
                       ? ["driver_basic_rate", "driver_allowance", "driver_other"]
