@@ -26,7 +26,20 @@ export const MODULE_GROUPS = [
           { key: "attendance_grid_view", label: "Review View" },
         ],
       },
-      { key: "employees", label: "Employees", path: "/dashboard/employees" },
+      {
+        key: "employees",
+        label: "Employees",
+        path: "/dashboard/employees",
+        // HR approver (backend app/services/hr_approvals.py): final Convert
+        // to Employee with the rate, and approving Work History changes.
+        // Sees / fills rates except the Admin department (superadmin only).
+        children: [
+          {
+            key: "hr_approve",
+            label: "Approve new hires and Work History changes (fills rates, except Admin department)",
+          },
+        ],
+      },
       { key: "applicants", label: "Applicants", path: "/dashboard/applicants" },
       {
         key: "questionnaire",

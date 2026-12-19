@@ -456,11 +456,13 @@ export default function TripDetailsModal({ trip, onClose, fixMode = false, onFix
                     />
                   )}
                 </Detail>
-                {details.is_special && (
-                  <Detail label="Special Trip Rate">
+                {(details.can_set_special_rate ||
+                  details.special_driver_rate != null ||
+                  details.special_helper_rate != null) && (
+                  <Detail label={details.is_special ? "Special Trip Rate" : "One-off Rate"}>
                     <span className="inline-flex items-center gap-1.5">
                       {details.special_driver_rate == null && details.special_helper_rate == null ? (
-                        <span className="text-fg-subtle">Not set (category rate)</span>
+                        <span className="text-fg-subtle">Not set (normal rate)</span>
                       ) : (
                         <span>
                           {details.special_driver_rate != null &&
@@ -476,8 +478,8 @@ export default function TripDetailsModal({ trip, onClose, fixMode = false, onFix
                         <button
                           type="button"
                           onClick={() => setSettingRate(true)}
-                          title="Set this special trip's rate"
-                          aria-label="Set special trip rate"
+                          title="Set a one-off rate for this trip"
+                          aria-label="Set one-off rate"
                           className="rounded p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-primary"
                         >
                           <Pencil size={13} />
@@ -497,6 +499,7 @@ export default function TripDetailsModal({ trip, onClose, fixMode = false, onFix
                         trip={{
                           id: trip.id,
                           trip_code: details.trip_code || trip.trip_code,
+                          is_special: details.is_special,
                           special_driver_rate: details.special_driver_rate,
                           special_helper_rate: details.special_helper_rate,
                           special_rate_note: details.special_rate_note,

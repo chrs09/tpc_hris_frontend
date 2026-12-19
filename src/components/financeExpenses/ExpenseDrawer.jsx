@@ -333,6 +333,7 @@ function LineCharge({ item, readOnly, categories, costCenters, vehicles, onChang
   const target = () => {
     if (item.chargedTo === "truck") return item.vehiclePlate || vehicles.find((v) => v.id === item.vehicleId)?.plate_number;
     if (item.chargedTo === "trip") return item.tripRef;
+    if (item.chargedTo === "stock_item") return null;
     return item.costCenterName || costCenters.find((c) => c.id === item.costCenterId)?.name;
   };
 
@@ -359,8 +360,9 @@ function LineCharge({ item, readOnly, categories, costCenters, vehicles, onChang
       ...(c && c.charged_to
         ? {
             chargedTo: item.chargedTo === "stock_item" ? "stock_item" : c.charged_to,
-            costCenterId: c.cost_center_id ?? null,
-            costCenterName: c.cost_center_name ?? "",
+            // A stock item gets its cost center when issued, not bought.
+            costCenterId: item.chargedTo === "stock_item" ? null : c.cost_center_id ?? null,
+            costCenterName: item.chargedTo === "stock_item" ? "" : c.cost_center_name ?? "",
           }
         : {}),
     });
@@ -405,15 +407,18 @@ function LineCharge({ item, readOnly, categories, costCenters, vehicles, onChang
           maxLength={100}
           className={chargeInput}
         />
-      ) : item.chargedTo === "cost_center" || item.chargedTo === "stock_item" ? (
+      ) : item.chargedTo === "cost_center" ? (
         <SearchSelect
           value={centerOptions.find((c) => c.id === item.costCenterId) || null}
           options={centerOptions}
           getOptionLabel={(c) => (c ? c.name : "")}
           getOptionValue={(c) => c?.id}
           onChange={(c) => onChange({ costCenterId: c?.id ?? null, costCenterName: c?.name ?? "" })}
-          placeholder={item.chargedTo === "stock_item" ? "Cost center (optional)" : "Cost center"}
+          placeholder="Cost center"
         />
+      ) : item.chargedTo === "stock_item" ? (
+        // Kept in stock: charged to a cost center when issued (Stock Issuance).
+        <span className="self-center text-xs text-fg-subtle">Cost center set when issued</span>
       ) : (
         <span />
       )}
@@ -663,7 +668,11 @@ export default function ExpenseDrawer({
             updatedItem.costCenterId = known.category_cost_center_id ?? null;
             updatedItem.costCenterName = "";
           }
-          if (known.is_stock_item) updatedItem.chargedTo = "stock_item";
+          if (known.is_stock_item) {
+            updatedItem.chargedTo = "stock_item";
+            updatedItem.costCenterId = null;
+            updatedItem.costCenterName = "";
+          }
         } else if (!known) {
           updatedItem.particularId = null;
         }
@@ -935,14 +944,6 @@ export default function ExpenseDrawer({
 
   // Receipt text for the field dropdowns: each line, plus the number-like
   // pieces inside lines (e.g. "0228227" out of "INVOICE No. 0228227").
-  // The Category choices; an older expense keeps its category even if it's
-  // hidden now or not one this person may use.
-  const categories = useMemo(() => {
-    const names = categoryList.map((c) => c.name);
-    return form.category && !names.includes(form.category) ? [...names, form.category] : names;
-  }, [categoryList, form.category]);
-  const pickedCategory = categoryList.find((c) => c.name === form.category) || null;
-
   const receiptText = useMemo(() => {
     const lines = (ocrLines.length > 0 ? ocrLines : ocrText.split("\n"))
       .map((l) => l.trim())
@@ -962,24 +963,22 @@ export default function ExpenseDrawer({
    */
   const save = () => {
     // New expenses only, so older ones can still be received / paid.
-    if (!expense?.id && pickedCategory?.requires_receipt && !form.receiptImage) {
-      toast.error(`${pickedCategory.name} needs a receipt. Take the receipt photo first.`);
+    // A line whose category needs a receipt (new expenses only, so older
+    // ones can still be received / paid).
+    const needsReceipt = (form.items || [])
+      .map((item) => categoryList.find((c) => c.id === item.categoryId))
+      .find((c) => c?.requires_receipt);
+    if (!expense?.id && needsReceipt && !form.receiptImage) {
+      toast.error(`${needsReceipt.name} needs a receipt. Take the receipt photo first.`);
       return;
     }
     const amount = Number.isFinite(calculatedAmount)
       ? calculatedAmount
       : 0;
 
-    // A line with no category takes the expense's Category and its charge.
+    // The expense's Category is filled in from the lines' categories.
     const items = (form.items || []).map((item) =>
-      item.categoryId || !pickedCategory
-        ? item
-        : {
-            ...item,
-            categoryId: pickedCategory.id,
-            chargedTo: item.chargedTo || pickedCategory.charged_to,
-            costCenterId: item.costCenterId ?? pickedCategory.cost_center_id ?? null,
-          },
+      item.chargedTo === "stock_item" ? { ...item, costCenterId: null } : item,
     );
 
     onSave({
@@ -1544,23 +1543,6 @@ export default function ExpenseDrawer({
               value={form.additionalDetails}
               onChange={(value) => update("additionalDetails", value)}
             />
-
-            <div className="flex flex-col gap-1.5">
-              <SelectField
-                label="Category"
-                disabled={detailsRO}
-                value={form.category}
-                options={categories}
-                onChange={(value) => update("category", value)}
-              />
-              {pickedCategory && (
-                <p className="text-xs text-fg-subtle">
-                  Charged to {chargedToLabel(pickedCategory.charged_to).toLowerCase()}
-                  {pickedCategory.cost_center_name ? ` (${pickedCategory.cost_center_name})` : ""}
-                  {pickedCategory.requires_receipt ? ". Receipt required." : ". Receipt optional."}
-                </p>
-              )}
-            </div>
 
             <SelectField
               label="Account"

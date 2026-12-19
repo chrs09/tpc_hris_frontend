@@ -3,7 +3,6 @@ import { urlQuery } from "../../utils/search";
 import toast from "react-hot-toast";
 import {
   addApplicantRemark,
-  convertApplicantToEmployee,
   generateEmploymentForm,
   getApplicantDetail,
   getApplicantOnboarding,
@@ -12,10 +11,14 @@ import {
   updateApplicantStatus,
 } from "../../api/adminApplicants";
 import { employeeRoleConvert } from "../../constants/employeeRole";
-import { getConvertAccessPreview } from "../../api/adminApplicants";
+import {
+  cancelApplicantConversionRequest,
+  getConvertAccessPreview,
+  requestApplicantConversion,
+} from "../../api/adminApplicants";
 import { ROLE_LABELS, roleAccessPreview } from "../../utils/roleAccessPreview";
 import DefaultThumbnail from "../../assets/logo/default/default-profile.jpg";
-import { alertDialog } from "../../components/ui/dialog/dialogService";
+import { alertDialog, confirmDialog } from "../../components/ui/dialog/dialogService";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import SearchSelect from "../../components/SearchSelect";
 import RevealButton from "../../components/confidential/RevealButton";
@@ -419,10 +422,16 @@ function ConvertApplicantModal({
   setDepartment,
   position,
   setPosition,
+  startDate,
+  setStartDate,
+  note,
+  setNote,
   converting,
   onClose,
   onConfirm,
 }) {
+  // Send for approval: the HR approver (Fritzie / a superadmin) fills the
+  // rate and does the final conversion on HR Approvals.
   // What the new account can open (role from the department + that role's
   // Role Access defaults); Convert stays off until HR ticks that they
   // checked it.
@@ -461,10 +470,12 @@ function ConvertApplicantModal({
         <div className="flex items-start justify-between gap-4">
           <div>
             <h3 className="text-xl font-bold text-fg">
-              Convert to Employee
+              Send for approval
             </h3>
             <p className="mt-1 text-sm text-fg-subtle">
-              This will create a new employee record from the hired applicant.
+              Fritzie (or a superadmin) sees the name, department and start date,
+              fills the rate, and does the final conversion to employee. Admin
+              department hires go to a superadmin.
             </p>
           </div>
           <button
@@ -517,6 +528,34 @@ function ConvertApplicantModal({
               value={position}
               onChange={(e) => setPosition(e.target.value)}
               placeholder="Leave blank to use applied position"
+              className="w-full rounded-2xl border border-border bg-surface text-fg px-4 py-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-fg-muted">
+              Start date
+            </label>
+            <DateInput
+              id="convert-start-date"
+              value={startDate}
+              onChange={setStartDate}
+              className="w-full rounded-2xl border border-border bg-surface text-fg px-4 py-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-fg-muted">
+              Note for the approver{" "}
+              <span className="text-fg-subtle">(optional)</span>
+            </label>
+            <input
+              id="convert-note"
+              type="text"
+              value={note}
+              maxLength={500}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Rate agreed at interview: ₱610/day"
               className="w-full rounded-2xl border border-border bg-surface text-fg px-4 py-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </div>
@@ -586,10 +625,10 @@ function ConvertApplicantModal({
           </button>
           <button
             onClick={onConfirm}
-            disabled={converting || !dept || !confirmed || !current?.groups}
+            disabled={converting || !dept || !startDate || !confirmed || !current?.groups}
             className="rounded-2xl bg-green-600 px-5 py-3 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {converting ? "Converting..." : "Convert"}
+            {converting ? "Sending..." : "Send for approval"}
           </button>
         </div>
       </div>
@@ -618,6 +657,7 @@ function ApplicantDrawer({
   onClose,
   onPreviewCV,
   onOpenConvert,
+  onCancelHireRequest,
   onOpenGenerateForm,
   onOpenFixSubmit,
   onViewSubmittedForm,
@@ -780,12 +820,39 @@ function ApplicantDrawer({
                           >
                             Fix &amp; Submit
                           </button>
-                          <button
-                            onClick={() => onOpenConvert(applicant)}
-                            className="rounded-xl bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
-                          >
-                            Convert to Employee
-                          </button>
+                          {applicant.hire_request?.status === "PENDING" ? (
+                            <>
+                              <span className="rounded-xl bg-amber-100 px-4 py-2 text-sm font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                                Waiting for approval · starts{" "}
+                                {new Date(`${applicant.hire_request.start_date}T00:00:00`).toLocaleDateString("en-PH", {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                })}
+                              </span>
+                              <button
+                                onClick={() => onCancelHireRequest(applicant)}
+                                className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-fg-muted hover:bg-surface-hover"
+                              >
+                                Take back
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => onOpenConvert(applicant)}
+                              className="rounded-xl bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
+                            >
+                              {applicant.hire_request?.status === "REJECTED"
+                                ? "Send for approval again"
+                                : "Send for approval"}
+                            </button>
+                          )}
+                          {applicant.hire_request?.status === "REJECTED" && (
+                            <p className="w-full text-sm text-danger">
+                              Rejected by {applicant.hire_request.decided_by || "the approver"}:{" "}
+                              {applicant.hire_request.decision_note}
+                            </p>
+                          )}
                         </>
                       ) : null)
                     )}
@@ -1912,6 +1979,8 @@ export default function ApplicantsPage() {
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertDepartment, setConvertDepartment] = useState("");
   const [convertPosition, setConvertPosition] = useState("");
+  const [convertStartDate, setConvertStartDate] = useState("");
+  const [convertNote, setConvertNote] = useState("");
   const [convertingApplicant, setConvertingApplicant] = useState(false);
 
   const [generateFormOpen, setGenerateFormOpen] = useState(false);
@@ -2174,8 +2243,11 @@ export default function ApplicantsPage() {
   };
 
   const handleOpenConvert = (applicant) => {
-    setConvertDepartment("");
-    setConvertPosition(applicant?.position_applied || "");
+    const last = applicant?.hire_request;
+    setConvertDepartment(last?.department || "");
+    setConvertPosition(last?.position || applicant?.position_applied || "");
+    setConvertStartDate(last?.start_date || "");
+    setConvertNote("");
     setConvertOpen(true);
   };
 
@@ -2198,29 +2270,20 @@ export default function ApplicantsPage() {
     try {
       setConvertingApplicant(true);
 
-      const result = await convertApplicantToEmployee(selectedApplicant.id, {
+      await requestApplicantConversion(selectedApplicant.id, {
         department: convertDepartment.trim(),
-        position:
-          convertPosition.trim() === selectedApplicant.position_applied
-            ? ""
-            : convertPosition.trim(),
+        position: convertPosition.trim(),
+        start_date: convertStartDate,
+        note: convertNote.trim() || null,
       });
 
       await loadApplicants();
       await refreshSelectedApplicant(selectedApplicant.id);
       setConvertOpen(false);
-
-      const account = result?.account;
-      alertDialog(
-        account
-          ? `Applicant converted to employee successfully.\n\nLogin credentials:\nUsername: ${account.username}\nTemporary password: ${account.temporary_password}\n\n${
-              result.login_email_sent
-                ? `These were emailed to ${result.login_email}.`
-                : result.login_email
-                  ? `Couldn't email ${result.login_email} -- share these with the new hire directly.`
-                  : "No email on file -- share these with the new hire directly."
-            } The password won't be shown again.`
-          : "Applicant converted to employee successfully.",
+      toast.success(
+        convertDepartment.trim() === "Admin"
+          ? "Sent to a superadmin for the rate and final conversion."
+          : "Sent for approval. The approver fills the rate and converts.",
       );
     } catch (error) {
       console.error("Failed to convert applicant:", error);
@@ -2625,6 +2688,17 @@ export default function ApplicantsPage() {
         onClose={closeDrawer}
         onPreviewCV={handlePreviewCV}
         onOpenConvert={handleOpenConvert}
+        onCancelHireRequest={async (applicant) => {
+          if (!(await confirmDialog("Take back this request? You can send it again after."))) return;
+          try {
+            await cancelApplicantConversionRequest(applicant.id);
+            toast.success("Request taken back.");
+            await loadApplicants();
+            await refreshSelectedApplicant(applicant.id);
+          } catch (error) {
+            toast.error(error?.response?.data?.detail || "Couldn't take it back.");
+          }
+        }}
         onOpenGenerateForm={handleOpenGenerateForm}
         onOpenFixSubmit={setFixSubmitApplicant}
         onViewSubmittedForm={handleViewSubmittedForm}
@@ -2650,6 +2724,10 @@ export default function ApplicantsPage() {
         setDepartment={setConvertDepartment}
         position={convertPosition}
         setPosition={setConvertPosition}
+        startDate={convertStartDate}
+        setStartDate={setConvertStartDate}
+        note={convertNote}
+        setNote={setConvertNote}
         converting={convertingApplicant}
         onClose={handleCloseConvert}
         onConfirm={handleConfirmConvert}

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { format } from "date-fns";
-import { alertDialog } from "../../components/ui/dialog/dialogService";
+import { alertDialog, confirmDialog } from "../../components/ui/dialog/dialogService";
 import { createPayRun, listPayRuns } from "../../api/payroll/payrollRuns";
 import { getPayrollGroups } from "../../api/payroll/payrollGroups";
 import { getPayrollCutoffRules } from "../../api/payroll/payrollCutoffs";
@@ -12,6 +12,9 @@ import { matchesSearch } from "../../utils/search";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import DateInput from "../../components/ui/datePicker/DateInput";
+import AdjustmentRunModal from "../../components/payroll/AdjustmentRunModal";
+import { ADJ_STATUS_STYLE, adjStatusLabel } from "../../utils/payroll/adjustmentStatus";
+import { createAdjustmentRun, listAdjustmentRuns } from "../../api/payroll/payrollAdjustments";
 
 const peso = (value) =>
   `₱${Number(value || 0).toLocaleString("en-PH", {
@@ -85,6 +88,31 @@ export default function PayRunsPage() {
   const [form, setForm] = useState({ group: "", cutoff: "", payDate: "" });
   const [saving, setSaving] = useState(false);
 
+  // Adjustment runs (late items on a paid run), shown under their pay run.
+  const [adjustments, setAdjustments] = useState([]);
+  const [openAdjustment, setOpenAdjustment] = useState(null);
+  const loadAdjustments = () =>
+    listAdjustmentRuns()
+      .then(setAdjustments)
+      .catch(() => setAdjustments([]));
+  const adjustmentsOf = (run) =>
+    adjustments.filter(
+      (a) => a.department === run.department && a.cutoff_period === run.cutoff_period && a.status !== "CANCELLED",
+    );
+  const startAdjustment = async (run) => {
+    const ok = await confirmDialog(
+      `Start an adjustment run for ${run.department} (${shortDate(run.period_start)} – ${shortDate(run.period_end)})? Use it for late items on this paid run; the paid run stays as it is.`,
+    );
+    if (!ok) return;
+    try {
+      const created = await createAdjustmentRun(run.department, run.cutoff_period, null, null);
+      loadAdjustments();
+      setOpenAdjustment(created.id);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Could not start the adjustment run.");
+    }
+  };
+
   const load = () =>
     listPayRuns()
       .then(setRuns)
@@ -95,6 +123,7 @@ export default function PayRunsPage() {
 
   useEffect(() => {
     load();
+    loadAdjustments();
     getPayrollGroups()
       .then((data) => setGroups(data.groups || []))
       .catch(() => setGroups([]));
@@ -359,8 +388,8 @@ export default function PayRunsPage() {
               </tr>
             ) : (
               rows.map((run) => (
+                <Fragment key={`${run.department}-${run.cutoff_period}`}>
                 <tr
-                  key={`${run.department}-${run.cutoff_period}`}
                   className="border-t border-border hover:bg-surface-hover"
                 >
                   <td className="whitespace-nowrap px-4 py-3 font-semibold text-fg">
@@ -401,7 +430,17 @@ export default function PayRunsPage() {
                       ? `${new Date(run.generated_at).toLocaleDateString()}${run.generated_by ? ` · ${run.generated_by}` : ""}`
                       : "Not yet"}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    {run.status === "PAID" && (
+                      <button
+                        type="button"
+                        onClick={() => startAdjustment(run)}
+                        title="Pay late items now instead of waiting for the next payroll"
+                        className="mr-1.5 rounded-lg border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
+                      >
+                        + Adjustment
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => navigate(openRunPath(run.department, run.cutoff_period))}
@@ -411,11 +450,52 @@ export default function PayRunsPage() {
                     </button>
                   </td>
                 </tr>
+                {adjustmentsOf(run).map((adj) => (
+                  <tr key={`adj-${adj.id}`} className="border-t border-dashed border-border bg-surface-hover/40">
+                    <td className="whitespace-nowrap px-4 py-2 pl-8 text-xs text-fg-muted">
+                      ↳ {adj.pay_date ? payDateLabel(adj.pay_date) : "No pay date yet"}
+                    </td>
+                    <td className="px-4 py-2 text-xs font-semibold text-fg" colSpan={2}>
+                      {adj.label}
+                      {adj.note ? <span className="ml-1.5 font-normal text-fg-muted">· {adj.note}</span> : null}
+                    </td>
+                    <td className="px-4 py-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ADJ_STATUS_STYLE[adj.status] || ""}`}
+                      >
+                        {adjStatusLabel(adj.status)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-right text-xs tabular-nums text-fg-muted">{adj.employee_count}</td>
+                    <td className="px-4 py-2" />
+                    <td className="px-4 py-2 text-right text-xs font-semibold tabular-nums text-fg">
+                      {peso(adj.total)}
+                    </td>
+                    <td className="px-4 py-2 text-xs text-fg-muted">{adj.created_by || ""}</td>
+                    <td className="px-4 py-2 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setOpenAdjustment(adj.id)}
+                        className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-active"
+                      >
+                        Open
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                </Fragment>
               ))
             )}
           </tbody>
         </table>
       </div>
+      {openAdjustment && (
+        <AdjustmentRunModal
+          runId={openAdjustment}
+          onClose={() => setOpenAdjustment(null)}
+          onChanged={loadAdjustments}
+        />
+      )}
     </div>
   );
 }

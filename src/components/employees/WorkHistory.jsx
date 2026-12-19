@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import useNoScheduleLabel from "../../hooks/useNoScheduleLabel";
 import toast from "react-hot-toast";
-import { CalendarClock, Plus, X } from "lucide-react";
+import { CalendarClock, Hourglass, Plus, X } from "lucide-react";
 import { cancelJobChange, getJobHistory, recordJobChange } from "../../api/employee";
 import { employeeRoles } from "../../constants/employeeRole";
 import { confirmDialog } from "../ui/dialog/dialogService";
@@ -12,6 +12,12 @@ import DateInput from "../ui/datePicker/DateInput";
 // today or earlier updates the 201 now, a future date is Scheduled and
 // applied on that day. Payroll pays each day at what was in effect then
 // (backend: app/services/job_history.py).
+// Approval: a change by anyone who isn't the HR approver (Org Chart
+// "Approve new hires and Work History changes" -- Fritzie -- or a
+// superadmin) waits as "Waiting for approval" until approved on HR
+// Approvals. Rates are seen and filled by the approver, except the Admin
+// department (superadmin only); others tick "pay change" so the approver
+// fills it (app/services/hr_approvals.py).
 
 const DEPARTMENTS = Object.values(employeeRoles).filter((d) => d !== "All");
 const EMPLOYMENT_TYPES = ["Regular", "Probationary", "Contractual", "Project Based"];
@@ -45,7 +51,7 @@ const FIELD_LABELS = {
 };
 const MONEY = ["daily_rate", "monthly_basic", "monthly_allow"];
 
-function ChangeForm({ current, scheduleTemplates, showRates, onCancel, onSave, saving }) {
+function ChangeForm({ current, scheduleTemplates, showRates, approves, onCancel, onSave, saving }) {
   const noScheduleLabel = useNoScheduleLabel();
   const [form, setForm] = useState({
     effective_date: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }),
@@ -58,6 +64,7 @@ function ChangeForm({ current, scheduleTemplates, showRates, onCancel, onSave, s
     monthly_basic: current.monthly_basic ?? "",
     monthly_allow: current.monthly_allow ?? "",
     schedule_template_id: current.schedule_template_id ?? "",
+    pay_change: false,
   });
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
   const isMonthly = form.payroll_type === "Monthly";
@@ -73,6 +80,7 @@ function ChangeForm({ current, scheduleTemplates, showRates, onCancel, onSave, s
       employment_type: form.employment_type,
       payroll_type: form.payroll_type,
       schedule_template_id: form.schedule_template_id ? Number(form.schedule_template_id) : null,
+      pay_change: !showRates && form.pay_change,
     };
     if (showRates) {
       // Only the rates shown for this payroll type (daily, or monthly basic
@@ -159,6 +167,23 @@ function ChangeForm({ current, scheduleTemplates, showRates, onCancel, onSave, s
           </>
         )}
       </div>
+      {!showRates && (
+        <label className="flex items-start gap-2 text-sm text-fg">
+          <input
+            id="job-pay-change"
+            type="checkbox"
+            checked={form.pay_change}
+            onChange={(e) => setForm((f) => ({ ...f, pay_change: e.target.checked }))}
+            className="mt-0.5 h-4 w-4 accent-primary"
+          />
+          <span>
+            This includes a pay change (rate increase, promotion).{" "}
+            <span className="text-fg-subtle">
+              The approver fills the new rate. Admin department rates are filled by a superadmin.
+            </span>
+          </span>
+        </label>
+      )}
       <label className="block text-sm text-fg-muted">
         Reason
         <input
@@ -170,6 +195,9 @@ function ChangeForm({ current, scheduleTemplates, showRates, onCancel, onSave, s
         />
       </label>
       <p className="text-xs text-fg-subtle">
+        {approves
+          ? "You approve Work History changes, so this one applies without approval. "
+          : "This goes to Fritzie (or a superadmin) for approval first. Nothing changes until it's approved. "}
         Today or an earlier date updates the 201 now. A later date is scheduled and
         applied on that day. Payroll pays each day at what was in effect then, and a
         department move inside a cutoff is split between the two payrolls.
@@ -187,7 +215,7 @@ function ChangeForm({ current, scheduleTemplates, showRates, onCancel, onSave, s
           disabled={saving}
           className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
         >
-          {saving ? "Saving..." : "Save change"}
+          {saving ? "Saving..." : approves ? "Save change" : "Send for approval"}
         </button>
       </div>
     </div>
@@ -199,10 +227,9 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
   const [data, setData] = useState(null);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
-  // Rates: seen by superadmin and the "View pay" tick (or your own
-  // record); entered by a superadmin only.
+  // Rates: superadmin, or the HR approver outside the Admin department
+  // (the backend says which: data.can_set_rate).
   const isSuperAdmin = localStorage.getItem("role") === "superadmin";
-  const showRates = isSuperAdmin || Boolean(employee.access?.can_view_pay);
 
   useEffect(() => {
     getJobHistory(employee.id)
@@ -211,6 +238,9 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
   }, [employee.id]);
 
   if (!data) return <p className="p-6 text-sm text-fg-subtle">Loading work history...</p>;
+  const showRates = isSuperAdmin || Boolean(data.can_set_rate);
+  const approves = Boolean(data.can_approve);
+  const myUserId = Number(localStorage.getItem("user_id") || localStorage.getItem("userId") || 0);
 
   const save = async (payload) => {
     try {
@@ -219,9 +249,11 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
       setData(next);
       setAdding(false);
       toast.success(
-        payload.effective_date > next.today
-          ? `Scheduled for ${longDate(payload.effective_date)}.`
-          : "Change saved -- the 201 is updated.",
+        !approves
+          ? "Sent for approval. It applies once approved."
+          : payload.effective_date > next.today
+            ? `Scheduled for ${longDate(payload.effective_date)}.`
+            : "Change saved -- the 201 is updated.",
       );
       onChanged?.();
     } catch (error) {
@@ -232,7 +264,15 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
   };
 
   const cancel = async (change) => {
-    if (!(await confirmDialog(`Cancel the change from ${longDate(change.effective_date)}?`))) return;
+    const pending = change.status === "PENDING";
+    if (
+      !(await confirmDialog(
+        pending
+          ? `Take back the change from ${longDate(change.effective_date)}? It hasn't been approved yet.`
+          : `Cancel the change from ${longDate(change.effective_date)}?`,
+      ))
+    )
+      return;
     try {
       setData(await cancelJobChange(employee.id, change.id));
       toast.success("Change cancelled.");
@@ -242,12 +282,18 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
     }
   };
 
-  // Oldest first to compare each entry with the one before it.
-  const active = data.changes.filter((c) => c.status !== "CANCELLED");
+  // Oldest first to compare each entry with the one before it (only the
+  // changes that count; a waiting one is compared with what's in effect).
+  const active = data.changes.filter((c) => c.status === "APPLIED" || c.status === "SCHEDULED");
   const chronological = [...active].reverse();
   const diffOf = (change) => {
     const i = chronological.findIndex((c) => c.id === change.id);
-    const prev = i > 0 ? chronological[i - 1] : null;
+    const prev =
+      i > 0
+        ? chronological[i - 1]
+        : i === -1
+          ? [...chronological].reverse().find((c) => c.effective_date <= change.effective_date) || null
+          : null;
     return Object.entries(FIELD_LABELS)
       .filter(([field]) => showRates || !MONEY.includes(field))
       .filter(([field]) => !prev || String(prev[field] ?? "") !== String(change[field] ?? ""))
@@ -286,7 +332,8 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
         <ChangeForm
           current={data.current}
           scheduleTemplates={scheduleTemplates}
-          showRates={isSuperAdmin}
+          showRates={showRates}
+          approves={approves}
           saving={saving}
           onCancel={() => setAdding(false)}
           onSave={save}
@@ -297,12 +344,27 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
         {data.changes.map((change) => {
           const cancelled = change.status === "CANCELLED";
           const scheduled = change.status === "SCHEDULED";
+          const pending = change.status === "PENDING";
+          const rejected = change.status === "REJECTED";
           const diff = cancelled ? [] : diffOf(change);
+          // Take back my own waiting change; undo an approved one (approver).
+          const canCancel =
+            canEdit &&
+            change.kind !== "HIRED" &&
+            !cancelled &&
+            !rejected &&
+            (pending ? approves || change.created_by_user_id === myUserId || !myUserId : approves);
           return (
-            <li key={change.id} className={`relative ${cancelled ? "opacity-50" : ""}`}>
+            <li key={change.id} className={`relative ${cancelled || rejected ? "opacity-60" : ""}`}>
               <span
                 className={`absolute -left-[27px] mt-1.5 h-3 w-3 rounded-full ${
-                  scheduled ? "bg-warning" : cancelled ? "bg-fg-subtle" : "bg-primary"
+                  pending
+                    ? "border-2 border-warning bg-surface"
+                    : scheduled
+                      ? "bg-warning"
+                      : cancelled || rejected
+                        ? "bg-fg-subtle"
+                        : "bg-primary"
                 }`}
               />
               <div className="flex flex-wrap items-center gap-2">
@@ -318,13 +380,21 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
                 {cancelled && (
                   <span className="rounded-full bg-surface-active px-2 py-0.5 text-[11px] font-semibold text-fg-muted">Cancelled</span>
                 )}
-                {canEdit && change.kind !== "HIRED" && !cancelled && (
+                {pending && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-semibold text-warning">
+                    <Hourglass size={12} /> Waiting for approval{change.pay_change ? " · rate to fill" : ""}
+                  </span>
+                )}
+                {rejected && (
+                  <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger">Rejected</span>
+                )}
+                {canCancel && (
                   <button
                     type="button"
                     onClick={() => cancel(change)}
                     className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-danger hover:bg-danger/10"
                   >
-                    <X size={12} /> Cancel
+                    <X size={12} /> {pending ? "Take back" : "Cancel"}
                   </button>
                 )}
               </div>
@@ -351,8 +421,17 @@ export default function WorkHistory({ employee, canEdit, scheduleTemplates = [],
                 </p>
               )}
               {change.reason && <p className="mt-1 text-xs italic text-fg-subtle">“{change.reason}”</p>}
+              {rejected && change.decision_note && (
+                <p className="mt-1 text-xs text-danger">Rejected: {change.decision_note}</p>
+              )}
               {change.created_by && change.kind !== "HIRED" && (
-                <p className="text-[11px] text-fg-subtle">by {change.created_by}</p>
+                <p className="text-[11px] text-fg-subtle">
+                  by {change.created_by}
+                  {change.approved_by && !rejected && change.approved_by !== change.created_by
+                    ? ` · approved by ${change.approved_by}`
+                    : ""}
+                  {rejected && change.approved_by ? ` · rejected by ${change.approved_by}` : ""}
+                </p>
               )}
             </li>
           );

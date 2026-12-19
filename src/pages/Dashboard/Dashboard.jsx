@@ -11,6 +11,7 @@ import TripAssignment from "../Admin/TripAssignment";
 import TripBypassPage from "../Admin/TripBypass";
 import TripManualEntriesPage from "../Admin/TripManualEntries";
 import TripChargesPage from "../Admin/TripChargesPage";
+import HrApprovalsPage from "../Employee/HrApprovalsPage";
 import RouteRidesPage from "../Admin/RouteRidesPage";
 import CancelledTripsPage from "../Admin/CancelledTripsPage";
 import FuelRequestsRedirect from "../Admin/FuelRequestsRedirect";
@@ -211,6 +212,7 @@ const Dashboard = () => {
           <Route path="admin/stores" element={<StoreManagement />} />
           <Route path="admin/customer-chart" element={<CustomerChart />} />
           <Route path="applicants" element={<ApplicantsPage />} />
+          <Route path="hr-approvals" element={<HrApprovalsPage />} />
           <Route path="applicant/questionaire" element={<Questionaire />} />
           <Route
             path="schedule-templates"

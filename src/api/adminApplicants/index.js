@@ -83,3 +83,13 @@ export const generateEmploymentForm = async (applicantId) => {
 // department and that role's saved Role Access defaults (null = built-in).
 export const getConvertAccessPreview = async (department) =>
   (await api.get("/admin/applicants/access-preview", { params: { department } })).data;
+
+// Send for approval (new hires): HR sends the hired applicant with the
+// department, position and start date; the HR approver (Fritzie / a
+// superadmin) fills the rate and does the final conversion on HR Approvals
+// (backend: app/api/admin/applicants.py, app/api/hr_approvals.py).
+export const requestApplicantConversion = async (applicantId, payload) =>
+  (await api.post(`/admin/applicants/${applicantId}/request-conversion`, payload)).data;
+
+export const cancelApplicantConversionRequest = async (applicantId) =>
+  (await api.delete(`/admin/applicants/${applicantId}/request-conversion`)).data;

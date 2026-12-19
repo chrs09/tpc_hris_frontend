@@ -29,6 +29,7 @@ import {
   updateCustomer,
   updateTier,
 } from "../../api/customerChart";
+import CustomerRatesPanel from "../../components/customerChart/CustomerRatesPanel";
 
 // Customers -> Customer Chart: the customer master as a tree (like the Org
 // Chart). Each customer has its own tiers (T1, T1.5, T2 ... any name), each
@@ -584,6 +585,8 @@ function CustomerPanel({ customer, chart, canEdit, onClose, onChanged }) {
           </p>
         )}
       </section>
+
+      <CustomerRatesPanel key={customer.id} customer={customer} canEdit={canEdit} />
     </Drawer>
   );
 }

@@ -2,6 +2,7 @@
 // this one trip, in place of the category / lane rate, and why. Used on
 // Trip Dispatch and when changing it later (SpecialRateModal).
 const SpecialRateFields = ({
+  title = "Special trip rate",
   driverRate,
   onDriverRate,
   helperRate,
@@ -13,11 +14,11 @@ const SpecialRateFields = ({
   inputClassName = "",
 }) => (
   <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
-    <p className="text-sm font-semibold text-fg">Special trip rate</p>
+    <p className="text-sm font-semibold text-fg">{title}</p>
     <p className="mb-3 text-xs text-fg-subtle">
       {required
         ? "This location has no rate. Type what this trip pays."
-        : "Optional. Leave blank to pay the rate shown above."}{" "}
+        : "Optional. Leave blank to pay the normal rate."}{" "}
       Paid per trip (1st or next), all as basic.
     </p>
     <div className="grid gap-3 sm:grid-cols-2">

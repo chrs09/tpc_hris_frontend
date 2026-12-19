@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { FileText } from "lucide-react";
 import toast from "react-hot-toast";
 import { getMyPayslip, getMyPayslips } from "../../api/payroll/payrollRuns";
+import { getMyAdjustments } from "../../api/payroll/payrollAdjustments";
 import PayslipModal from "../payroll/PayslipModal";
 
 const peso = (value) =>
@@ -28,11 +29,17 @@ export default function MyPayslipsList({ wrap = (content) => content }) {
   const [payslips, setPayslips] = useState([]);
   const [opening, setOpening] = useState(null);
   const [open, setOpen] = useState(null);
+  // Paid adjustment runs (late items paid after the payroll).
+  const [adjustments, setAdjustments] = useState([]);
+  const [openAdj, setOpenAdj] = useState(null);
 
   useEffect(() => {
     getMyPayslips()
       .then(setPayslips)
       .catch(() => setPayslips([]));
+    getMyAdjustments()
+      .then(setAdjustments)
+      .catch(() => setAdjustments([]));
   }, []);
 
   const view = async (payslip) => {
@@ -47,7 +54,7 @@ export default function MyPayslipsList({ wrap = (content) => content }) {
     }
   };
 
-  if (!payslips.length) return null;
+  if (!payslips.length && !adjustments.length) return null;
 
   return (
     <>
@@ -81,6 +88,47 @@ export default function MyPayslipsList({ wrap = (content) => content }) {
               >
                 {opening === payslip.id ? "Opening..." : "View Payslip"}
               </button>
+            </div>
+          ))}
+          {adjustments.map((adj) => (
+            <div key={`adj-${adj.id}`} className="rounded-2xl border border-border bg-surface-hover p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning/15 text-warning">
+                    <FileText size={20} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-fg">
+                      {adj.label} · {shortDate(adj.cutoff_period.slice(0, 10))} –{" "}
+                      {shortDate(adj.cutoff_period.slice(11, 21))}, {adj.cutoff_period.slice(0, 4)}
+                    </p>
+                    <p className="truncate text-xs text-fg-muted">
+                      {adj.pay_date ? `Payout ${adj.pay_date} · ` : ""}
+                      {adj.total < 0 ? "Deducted" : "Added"} {peso(Math.abs(adj.total))}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenAdj(openAdj === adj.id ? null : adj.id)}
+                  className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-active"
+                >
+                  {openAdj === adj.id ? "Hide" : "View"}
+                </button>
+              </div>
+              {openAdj === adj.id && (
+                <ul className="mt-3 space-y-1 border-t border-border pt-2 text-sm">
+                  {adj.lines.map((line, i) => (
+                    <li key={i} className="flex justify-between gap-3">
+                      <span className="text-fg-muted">{line.description}</span>
+                      <span className={`tabular-nums ${line.kind === "DEDUCT" ? "text-danger" : "text-success"}`}>
+                        {line.kind === "DEDUCT" ? "−" : "+"}
+                        {peso(line.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           ))}
         </div>,

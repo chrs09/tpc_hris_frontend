@@ -3,8 +3,12 @@ import api from "../services/api";
 // Driver / helper rates by trip category, truck type and lane, each with
 // an effective date (backend: app/api/tripProfile/trip_rate_rules.py).
 
-export const getTripRateRules = async () => {
-  const res = await api.get("/trip-rate-rules");
+// customerId: that customer's own rates (Customer Chart -> Rates);
+// without it, the Driver Rates lanes.
+export const getTripRateRules = async (customerId) => {
+  const res = await api.get("/trip-rate-rules", {
+    params: customerId ? { customer_id: customerId } : {},
+  });
   return res.data;
 };
 

@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { setSpecialTripRate } from "../../api/tripManagement";
 import SpecialRateFields from "./SpecialRateFields";
 
-// Trip View -> special trip (ST- code): set or change its rate per trip,
+// Trip View -> any trip (special ST- ones too): set or change a one-off rate,
 // any step (completed included) until the crew's payroll is locked.
 // Logged on the trip's Remarks.
 
@@ -29,7 +29,7 @@ export default function SpecialRateModal({ trip, onClose, onSaved }) {
     try {
       setSaving(true);
       await setSpecialTripRate(trip.id, { driverRate, helperRate, note: note.trim() });
-      toast.success("Special trip rate saved.");
+      toast.success("One-off rate saved.");
       await onSaved?.();
       onClose();
     } catch (error) {
@@ -47,7 +47,9 @@ export default function SpecialRateModal({ trip, onClose, onSaved }) {
       <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-2xl border border-border bg-surface text-fg shadow-2xl sm:rounded-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div>
-            <h3 className="text-base font-semibold">Special trip rate</h3>
+            <h3 className="text-base font-semibold">
+              {trip.is_special ? "Special trip rate" : "One-off rate"}
+            </h3>
             <p className="text-xs text-fg-subtle">{trip.trip_code}</p>
           </div>
           <button
@@ -62,6 +64,7 @@ export default function SpecialRateModal({ trip, onClose, onSaved }) {
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
           <SpecialRateFields
+            title={trip.is_special ? "Special trip rate" : "One-off rate"}
             driverRate={driverRate}
             onDriverRate={setDriverRate}
             helperRate={helperRate}

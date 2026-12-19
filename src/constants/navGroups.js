@@ -57,6 +57,14 @@ export function getNavGroups(role) {
           moduleKey: "hris.applicants",
         },
         {
+          // New hires + Work History changes waiting for the HR approver
+          // (Org Chart tick under Employees; backend app/api/hr_approvals.py).
+          label: "HR Approvals",
+          path: "/dashboard/hr-approvals",
+          roles: ["superadmin"],
+          moduleKey: "hris.hr_approve",
+        },
+        {
           label: "Questionaire",
           path: "/dashboard/applicant/questionaire",
           roles: ["superadmin", "admin"],
