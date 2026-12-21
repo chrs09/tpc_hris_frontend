@@ -35,3 +35,11 @@ export const getTripRateRuleHistory = async (ruleId) => {
   });
   return res.data;
 };
+
+// Succeeding-trip rates after a "carry next rate" first trip (e.g. what a
+// DP trip pays after a KA first trip). Backend:
+// app/api/tripProfile/trip_carry_rates.py.
+export const getCarryRates = async (firstProfileId) =>
+  (await api.get("/trip-carry-rates", { params: { first_profile_id: firstProfileId } })).data;
+export const addCarryRate = async (payload) => (await api.post("/trip-carry-rates", payload)).data;
+export const deleteCarryRate = async (id) => (await api.delete(`/trip-carry-rates/${id}`)).data;

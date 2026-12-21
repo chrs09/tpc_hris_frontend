@@ -1064,6 +1064,11 @@ const PayrollList = () => {
           Object.entries(tripsByDate)
             .sort(([a], [b]) => a.localeCompare(b))
             .forEach(([date, trips]) => {
+            // The day's first trip in a "carry next rate" category (e.g. KA
+            // - Key Accounts, ticked on Trip Categories): the succeeding
+            // trips that day pay ITS next rate, whatever their own category.
+            // A trip with its own one-off rate keeps it.
+            let carryFrom = null;
             trips.forEach((trip) => {
               if (processedTrips.has(trip.trip_id)) {
                 return;
@@ -1075,6 +1080,19 @@ const PayrollList = () => {
               dailyTripCounter[date] = (dailyTripCounter[date] || 0) + 1;
 
               const isFirstTrip = dailyTripCounter[date] === 1;
+              const isOneOff = (t) =>
+                t.driver_rate_note === "One-off rate" || t.helper_rate_note === "One-off rate";
+              if (isFirstTrip) {
+                carryFrom =
+                  trip.role !== "route_rider" && trip.carry_next_rate && !isOneOff(trip) ? trip : null;
+              }
+              // Where this trip's rate fields come from.
+              const carried = !isFirstTrip && carryFrom && trip.role !== "route_rider" && !isOneOff(trip);
+              // The rate set for this trip's category after that first one
+              // (Trip Categories -> KA -> Succeeding trip rates), else the
+              // first trip's own next rate.
+              const setFor = carried ? carryFrom.carry_rates?.[trip.trip_rate_profile_id] : null;
+              const src = carried ? setFor || carryFrom : trip;
 
               let rate = 0;
               // The rate's basic -- the rest-day / holiday premium is a
@@ -1097,12 +1115,12 @@ const PayrollList = () => {
               } else if (trip.role === "route_rider" || paidAsDriver) {
                 rate = isFirstTrip
                   ? Number(trip.driver_first_trip_rate || 0)
-                  : Number(trip.driver_next_trip_rate || 0);
+                  : Number(src.driver_next_trip_rate || 0);
                 basicKey = isFirstTrip ? "driver_basic_rate" : "driver_next_basic_rate";
               } else {
                 rate = isFirstTrip
                   ? Number(trip.helper_first_trip_rate || 0)
-                  : Number(trip.helper_next_trip_rate || 0);
+                  : Number(src.helper_next_trip_rate || 0);
                 basicKey = isFirstTrip ? "helper_first_basic_rate" : "helper_next_basic_rate";
               }
 
@@ -1114,7 +1132,7 @@ const PayrollList = () => {
                 holidayTypeByDate[date],
               );
               const premiumBasic =
-                basicKey && trip[basicKey] != null ? Number(trip[basicKey]) : baseRate;
+                basicKey && src[basicKey] != null ? Number(src[basicKey]) : baseRate;
               const premium = premiumRule
                 ? Math.round(premiumBasic * premiumRule.pct * 100) / 100
                 : 0;
@@ -1141,6 +1159,11 @@ const PayrollList = () => {
                 // a 2-helper trip with only 1 helper pays the 1-helper rates.
                 rate_source: (() => {
                   if (trip.role === "route_rider") return trip.rate_source;
+                  if (carried) {
+                    return setFor
+                      ? `${trip.trip_rate_profile} after ${carryFrom.trip_rate_profile} (from ${setFor.effective_from})`
+                      : `${carryFrom.trip_rate_profile} next rate (first trip of the day)`;
+                  }
                   const note = paidAsDriver
                     ? trip.driver_rate_note
                     : trip.helper_rate_note;
@@ -1170,10 +1193,10 @@ const PayrollList = () => {
                     : isFirstTrip
                       ? ["helper_first_basic_rate", null, "helper_first_other"]
                       : ["helper_next_basic_rate", null, "helper_next_other"];
-                  const allowance = allowanceKey ? Number(trip[allowanceKey] || 0) : 0;
-                  const other = Number(trip[otherKey] || 0);
+                  const allowance = allowanceKey ? Number(src[allowanceKey] || 0) : 0;
+                  const other = Number(src[otherKey] || 0);
                   return allowance || other
-                    ? { basic: Number(trip[basicKey] || 0), allowance, other }
+                    ? { basic: Number(src[basicKey] || 0), allowance, other }
                     : null;
                 })(),
 

@@ -25,6 +25,7 @@ import {
   deleteTripRateRule,
 } from "../../api/adminTripManagement/tripRateRules";
 import DriverRatesPanel from "../../components/tripMaintenance/DriverRatesPanel";
+import SucceedingRatesPanel from "../../components/tripMaintenance/SucceedingRatesPanel";
 import DateInput from "../../components/ui/datePicker/DateInput";
 
 const RATE_KEYS = [
@@ -355,8 +356,12 @@ export default function TripCategoriesPage() {
         // A typo fix replaces the 1-helper rates too: cleared, then the
         // filled ones set (none filled = pay the normal helper rates).
         fixBase
-          ? { ...withZeroRates(form), clear_one_helper: true }
-          : { profile_name: form.profile_name, helper_count: form.helper_count },
+          ? { ...withZeroRates(form), clear_one_helper: true, carry_next_rate: Boolean(form.carry_next_rate) }
+          : {
+              profile_name: form.profile_name,
+              helper_count: form.helper_count,
+              carry_next_rate: Boolean(form.carry_next_rate),
+            },
       );
       if (filled.length) {
         await createTripRateRule({
@@ -441,6 +446,7 @@ export default function TripCategoriesPage() {
       helper_next_trip_rate: profile.helper_next_trip_rate || 0,
       helper_next_other: profile.helper_next_other || 0,
       ...Object.fromEntries(ONE_HELPER_KEYS.map((key) => [key, profile[key] ?? ""])),
+      carry_next_rate: Boolean(profile.carry_next_rate),
     });
     setNewRates(EMPTY_NEW_RATES);
     setEffectiveFrom("");
@@ -698,6 +704,14 @@ export default function TripCategoriesPage() {
                 <p className="text-sm text-fg-muted">
                   {rate.helper_count} Helper(s)
                   {rate.store_count > 0 && ` · ${rate.store_count} store(s)`}
+                  {rate.carry_next_rate && (
+                    <span
+                      className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                      title="When it's the first trip of the day, succeeding trips pay this category's next rate."
+                    >
+                      Next rate carries over
+                    </span>
+                  )}
                 </p>
               </div>
 
@@ -849,6 +863,39 @@ export default function TripCategoriesPage() {
               placeholder="Select helper count"
             />
           </div>
+
+          {editingProfile && (
+            // When the day's FIRST trip is this category (e.g. KA - Key
+            // Accounts), the driver's and helpers' succeeding trips that
+            // day pay this category's next rate, whatever their own
+            // category. A trip with its own one-off rate keeps it.
+            <label
+              htmlFor="carry-next-rate"
+              className="flex cursor-pointer items-start gap-2 rounded-xl border border-border p-3 text-sm text-fg"
+            >
+              <input
+                id="carry-next-rate"
+                type="checkbox"
+                className="mt-0.5"
+                checked={Boolean(form.carry_next_rate)}
+                onChange={(e) => setForm({ ...form, carry_next_rate: e.target.checked })}
+              />
+              <span>
+                <span className="font-semibold">Succeeding trips that day pay this category's next rate</span>
+                <span className="block text-xs text-fg-subtle">
+                  When the first trip of the day is {form.profile_name || "this category"}, the driver's and
+                  helpers' later trips that day pay its Driver Next / Helper Next (or the rate set below for
+                  that category), even if they're another category. A trip with a one-off rate keeps it.
+                  Press Save to turn this on or off.
+                </span>
+              </span>
+            </label>
+          )}
+
+          {editingProfile && form.carry_next_rate && (
+            // Per succeeding category: what it pays after this first trip.
+            <SucceedingRatesPanel profile={editingProfile} categories={tripRates} />
+          )}
 
           {(!editingProfile || fixBase) && (
             <>
