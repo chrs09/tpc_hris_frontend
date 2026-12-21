@@ -1125,12 +1125,15 @@ const PayrollList = () => {
               }
 
               // Rest day (e.g. Sunday) or holiday: + a share of the basic.
+              // A holiday's premium is on the day's FIRST trip only; the
+              // succeeding trips that day pay their plain rate. (A rest day
+              // that isn't a holiday still adds it to every trip.)
               const baseRate = rate;
-              const premiumRule = tripPremiumFor(
-                employee.schedule_template,
-                date,
-                holidayTypeByDate[date],
-              );
+              const isHoliday = ["regular", "special_non_working"].includes(holidayTypeByDate[date]);
+              const premiumRule =
+                isHoliday && !isFirstTrip
+                  ? null
+                  : tripPremiumFor(employee.schedule_template, date, holidayTypeByDate[date]);
               const premiumBasic =
                 basicKey && src[basicKey] != null ? Number(src[basicKey]) : baseRate;
               const premium = premiumRule
