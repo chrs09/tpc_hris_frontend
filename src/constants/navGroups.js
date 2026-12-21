@@ -328,6 +328,14 @@ export function getNavGroups(role) {
           moduleKey: "trip_management.trip_charges",
         },
         {
+          // Driver Availability + Daily Driver Monitoring: Operations act on
+          // no check-out, HR verifies (its own tick: driver_monitoring_hr).
+          label: "Driver Monitoring",
+          path: "/dashboard/admin/driver-monitoring",
+          roles: ["superadmin", "coordinator_admin"],
+          moduleKey: ["trip_management.driver_monitoring", "trip_management.driver_monitoring_hr"],
+        },
+        {
           // Route rides (assigned in Trip Assignment) + Route Ride Manual
           // for rides done before route rides existed. Its own tick.
           label: "Route Rides",

@@ -213,6 +213,17 @@ export const MODULE_GROUPS = [
           { key: "trip_charges_approve", label: "Approve & Revise charges" },
         ],
       },
+      {
+        // Driver Availability + Daily Driver Monitoring: Operations act on
+        // drivers / helpers with no check-out (the page itself).
+        key: "driver_monitoring",
+        label: "Driver Monitoring",
+        path: "/dashboard/admin/driver-monitoring",
+        children: [
+          // HR: Confirm / Return / Incident on Operations' actions.
+          { key: "driver_monitoring_hr", label: "HR verification (Confirm / Return / Incident)" },
+        ],
+      },
     ],
   },
   {

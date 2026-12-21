@@ -2,6 +2,7 @@ import React from "react";
 import StartTripForDriverCard from "../../components/adminTrips/StartTripForDriverCard";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import TruckAvailabilityBoard from "../../components/tripMaintenance/TruckAvailabilityBoard";
+import DriverAvailabilityBoard from "../../components/driverMonitoring/DriverAvailabilityBoard";
 import SelfDispatchTimeCard from "../../components/adminTrips/SelfDispatchTimeCard";
 
 // Formerly "Start Trip (Bypass)" -- renamed since "bypass" now refers to
@@ -29,6 +30,9 @@ const TripAssignment = () => {
 
       {/* Which trucks can be assigned now (Fleet Management statuses). */}
       <TruckAvailabilityBoard />
+
+      {/* Which drivers / helpers can be dispatched (Driver Monitoring). */}
+      <DriverAvailabilityBoard />
 
       <StartTripForDriverCard alwaysExpanded />
     </div>

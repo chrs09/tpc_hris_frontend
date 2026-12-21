@@ -43,6 +43,7 @@ import TripCancelAlertsBell from "./adminTrips/TripCancelAlertsBell";
 import LoanAlertsBell from "./finance/LoanAlertsBell";
 import TripChargeAlertsBell from "./adminTrips/TripChargeAlertsBell";
 import HrApprovalAlertsBell from "./employees/HrApprovalAlertsBell";
+import DriverMonitoringAlertsBell from "./driverMonitoring/DriverMonitoringAlertsBell";
 import AttendanceChangeAlertsBell from "./attendance/AttendanceChangeAlertsBell";
 import useIsDesktop from "../hooks/useIsDesktop";
 import toast from "react-hot-toast";
@@ -85,6 +86,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
       <LoanAlertsBell />
       <TripChargeAlertsBell />
       <HrApprovalAlertsBell />
+      <DriverMonitoringAlertsBell />
       <AttendanceChangeAlertsBell />
     </>
   );
