@@ -48,6 +48,7 @@ export const exportPayrollExcel = async (
   payrollRows,
   activePeriod,
   department,
+  bankTypeById = {},
 ) => {
   const workbook = new ExcelJS.Workbook();
 
@@ -67,7 +68,7 @@ export const exportPayrollExcel = async (
     ],
   });
 
-  payroll.mergeCells("A1:AE1");
+  payroll.mergeCells("A1:AF1");
 
   const title = payroll.getCell("A1");
 
@@ -106,6 +107,7 @@ export const exportPayrollExcel = async (
 
   const header = payroll.addRow([
     "Employee",
+    "Bank Type",
     "Daily Rate",
     "1st Trips",
     "Succeeding Trips",
@@ -171,6 +173,8 @@ export const exportPayrollExcel = async (
     const tripTotal = trip ? money(trip.basic + trip.allowance + trip.succeeding) : null;
     payroll.addRow([
       `${row.employee.last_name}, ${row.employee.first_name}`,
+
+      bankTypeById[row.employee.id] || row.employee.bank_type || "",
 
       row.dailyRate,
 
@@ -246,13 +250,13 @@ export const exportPayrollExcel = async (
   // Currency
   ////////////////////////////////////////////
 
-  // Money columns (the trip counts, 3 and 4, are plain numbers).
-  for (let i = 2; i <= 31; i++) {
-    if (i === 3 || i === 4) continue;
+  // Money columns (Bank Type is 2; the trip counts, 4 and 5, are plain numbers).
+  for (let i = 3; i <= 32; i++) {
+    if (i === 4 || i === 5) continue;
     payroll.getColumn(i).numFmt = "₱#,##0.00";
   }
-  payroll.getColumn(3).numFmt = "0";
   payroll.getColumn(4).numFmt = "0";
+  payroll.getColumn(5).numFmt = "0";
 
   ////////////////////////////////////////////
   // Attendance Sheet

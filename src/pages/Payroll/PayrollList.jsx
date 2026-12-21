@@ -2365,7 +2365,9 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
 
     setIsExporting(false);
 
-    exportPayrollExcel(allRows, activePeriod, department);
+    // Bank type from the current employee files (saved runs too).
+    const bankTypeById = Object.fromEntries(employees.map((e) => [e.id, e.bank_type || ""]));
+    exportPayrollExcel(allRows, activePeriod, department, bankTypeById);
   };
 
   return (
