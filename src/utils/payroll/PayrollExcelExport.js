@@ -1,6 +1,49 @@
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 
+const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+// Trip-paid rows (drivers / helpers): split the trip pay from the trip
+// breakdown into the sheet's columns, and count the trips.
+//   Basic       = basic of each day's 1st trip
+//   Allowance   = allowance of the 1st trips
+//   Succeeding  = basic of the succeeding trips
+//   Others      = the "other" part of any trip (+ the row's own others)
+//   RH / SH / Rest Day = the holiday / rest-day premium on trips
+// so Adjusted Basic + RH + SH + Rest Day + Others = Gross, as before.
+const tripSplit = (row) => {
+  const trips = row.tripBreakdown || [];
+  if (!trips.length) return null;
+  const out = { firstCount: 0, nextCount: 0, basic: 0, allowance: 0, succeeding: 0, other: 0, rh: 0, sh: 0, rest: 0 };
+  trips.forEach((t) => {
+    const base = Number(t.baseRate ?? t.rate ?? 0);
+    const parts = t.rateParts;
+    const basic = parts ? Number(parts.basic || 0) : base;
+    const allowance = parts ? Number(parts.allowance || 0) : 0;
+    const other = parts ? Number(parts.other || 0) : 0;
+    if (t.isFirstTrip) {
+      out.firstCount += 1;
+      out.basic += basic;
+      out.allowance += allowance;
+    } else {
+      out.nextCount += 1;
+      out.succeeding += basic;
+    }
+    out.other += other;
+    const premium = Number(t.premium || 0);
+    if (premium) {
+      const label = String(t.premiumLabel || "");
+      if (/regular holiday/i.test(label)) out.rh += premium;
+      else if (/special holiday/i.test(label)) out.sh += premium;
+      else out.rest += premium;
+    }
+  });
+  Object.keys(out).forEach((k) => {
+    if (!k.endsWith("Count")) out[k] = money(out[k]);
+  });
+  return out;
+};
+
 export const exportPayrollExcel = async (
   payrollRows,
   activePeriod,
@@ -24,7 +67,7 @@ export const exportPayrollExcel = async (
     ],
   });
 
-  payroll.mergeCells("A1:V1");
+  payroll.mergeCells("A1:AE1");
 
   const title = payroll.getCell("A1");
 
@@ -64,8 +107,11 @@ export const exportPayrollExcel = async (
   const header = payroll.addRow([
     "Employee",
     "Daily Rate",
+    "1st Trips",
+    "Succeeding Trips",
     "Basic",
     "Allowance",
+    "Succeeding",
     "Total Basic",
     "Absent",
     "UT",
@@ -121,35 +167,44 @@ export const exportPayrollExcel = async (
   });
 
   payrollRows.forEach((row) => {
+    const trip = tripSplit(row);
+    const tripTotal = trip ? money(trip.basic + trip.allowance + trip.succeeding) : null;
     payroll.addRow([
       `${row.employee.last_name}, ${row.employee.first_name}`,
 
       row.dailyRate,
 
-      row.semiMonthlyBasic,
+      trip ? trip.firstCount : null,
 
-      row.semiMonthlyAllowance,
+      trip ? trip.nextCount : null,
 
-      row.totalBasicPay,
+      trip ? trip.basic : row.semiMonthlyBasic,
+
+      trip ? trip.allowance : row.semiMonthlyAllowance,
+
+      trip ? trip.succeeding : null,
+
+      trip ? tripTotal : row.totalBasicPay,
 
       row.absentDeduction,
 
       row.undertimeDeduction,
 
-      row.basicPay,
+      // Trip rows: without the premiums and "other" parts (own columns).
+      trip ? tripTotal : row.basicPay,
 
       row.otPay,
 
-      row.rhPay,
+      money((row.rhPay || 0) + (trip ? trip.rh : 0)),
 
-      row.shPay,
+      money((row.shPay || 0) + (trip ? trip.sh : 0)),
 
-      row.restDayPay || 0,
+      money((row.restDayPay || 0) + (trip ? trip.rest : 0)),
 
       row.leavePay,
 
-      // Others + helper trips (also works as helper).
-      (row.others || 0) + (row.helperTripsPay || 0),
+      // Others + helper trips (also works as helper) + trips' "other" parts.
+      money((row.others || 0) + (row.helperTripsPay || 0) + (trip ? trip.other : 0)),
 
       row.grossPay,
 
@@ -191,9 +246,13 @@ export const exportPayrollExcel = async (
   // Currency
   ////////////////////////////////////////////
 
-  for (let i = 2; i <= 25; i++) {
+  // Money columns (the trip counts, 3 and 4, are plain numbers).
+  for (let i = 2; i <= 31; i++) {
+    if (i === 3 || i === 4) continue;
     payroll.getColumn(i).numFmt = "₱#,##0.00";
   }
+  payroll.getColumn(3).numFmt = "0";
+  payroll.getColumn(4).numFmt = "0";
 
   ////////////////////////////////////////////
   // Attendance Sheet
