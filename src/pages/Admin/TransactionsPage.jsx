@@ -17,6 +17,7 @@ import SearchInput from "../../components/ui/searchInput/SearchInput";
 import DateRangeFilter from "../../components/ui/datePicker/DateRangeFilter";
 import StatusPill from "../../components/ui/statusPill/StatusPill";
 import Highlight from "../../components/ui/highlight/Highlight";
+import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import ColumnValueFilter from "../../components/ui/table/ColumnValueFilter";
 import { TABLE_HEAD, TABLE_ROW, TABLE_WRAP } from "../../components/ui/table/tableStyles";
 import { getTimeline, searchTransactions } from "../../api/employeeLedger";
@@ -233,9 +234,11 @@ export default function TransactionsPage() {
   const isActive = (r) => r.kind === openKind && String(r.id) === String(openId);
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
+    <div className="space-y-5">
+      <SectionTabs group="Administrator" />
+
       <header>
-        <h1 className="text-2xl font-bold text-fg">Transactions</h1>
+        <h1 className="text-xl font-semibold text-fg">Transactions</h1>
         <p className="text-sm text-fg-muted">
           Search anything: a name, plate number, trip ticket or shipment, customer, supplier, CA reference, expense
           or receipt number, or a ticket. Pick a result to see everything recorded under it.
