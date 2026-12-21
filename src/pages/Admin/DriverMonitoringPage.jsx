@@ -227,7 +227,7 @@ function OpsForm({ row, actions, onDone }) {
   const send = async () => {
     if (!action) return toast.error("Pick an action.");
     if (!reason) return toast.error("Pick a reason.");
-    if (reason === "others" && !note.trim()) return toast.error("Say what the other reason is.");
+    if (!note.trim()) return toast.error(reason === "others" ? "Say what the other reason is." : "Add a note.");
     setBusy(true);
     try {
       await submitOpsAction(row.employee_id, { day: row.day, action, reason, note });
@@ -267,8 +267,9 @@ function OpsForm({ row, actions, onDone }) {
         ))}
       </select>
       <input
-        aria-label="Note"
-        placeholder={reason === "others" ? "Other reason (required)" : "Note (optional)"}
+        aria-label="Note (required)"
+        required
+        placeholder={reason === "others" ? "Other reason (required)" : "Note (required)"}
         value={note}
         onChange={(e) => setNote(e.target.value)}
         className={`${input} mt-0 w-44`}
