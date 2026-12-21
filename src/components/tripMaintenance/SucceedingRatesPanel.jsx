@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Trash2 } from "lucide-react";
 import DateInput from "../ui/datePicker/DateInput";
-import SearchSelect from "../SearchSelect";
 import { confirmDialog } from "../ui/dialog/dialogService";
 import { addCarryRate, deleteCarryRate, getCarryRates } from "../../api/adminTripManagement/tripRateRules";
 
@@ -19,7 +18,7 @@ const PARTS = [
   ["helper_next_basic", "Helper Next"],
   ["helper_next_other", "Helper Next Other"],
 ];
-const EMPTY = { next_profile_id: null, effective_from: "", driver_next_basic: "", driver_next_other: "", helper_next_basic: "", helper_next_other: "", notes: "" };
+const EMPTY = { next_profile_ids: [], effective_from: "", driver_next_basic: "", driver_next_other: "", helper_next_basic: "", helper_next_other: "", notes: "" };
 const input =
   "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-primary focus:outline-none";
 const peso = (v) => `₱${Number(v || 0).toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -68,15 +67,19 @@ export default function SucceedingRatesPanel({ profile, categories }) {
   const total = (row, who) => Number(value(row, `${who}_next_basic`)) + Number(value(row, `${who}_next_other`));
 
   const add = async () => {
-    if (!form.next_profile_id) return toast.error("Pick the succeeding trip's category.");
+    if (!form.next_profile_ids.length) return toast.error("Tick at least one succeeding trip category.");
     if (!form.effective_from) return toast.error("Pick the date the rate takes effect.");
     const num = (v) => (String(v ?? "").trim() === "" ? null : Number(v));
     const parts = Object.fromEntries(PARTS.map(([k]) => [k, num(form[k])]));
     if (Object.values(parts).every((v) => v === null)) return toast.error("Fill at least one rate.");
     setSaving(true);
     try {
-      await addCarryRate({ first_profile_id: profile.id, next_profile_id: form.next_profile_id, effective_from: form.effective_from, notes: form.notes, ...parts });
-      toast.success("Succeeding trip rate saved.");
+      await addCarryRate({ first_profile_id: profile.id, next_profile_ids: form.next_profile_ids, effective_from: form.effective_from, notes: form.notes, ...parts });
+      toast.success(
+        form.next_profile_ids.length === 1
+          ? "Succeeding trip rate saved."
+          : `Saved for ${form.next_profile_ids.length} categories.`,
+      );
       setForm(EMPTY);
       load();
     } catch (e) {
@@ -142,18 +145,60 @@ export default function SucceedingRatesPanel({ profile, categories }) {
 
       <div className="space-y-2 rounded-lg bg-surface-hover/50 p-2">
         <p className="text-xs font-semibold text-fg">Set a rate</p>
+        {/* Several categories at once: each gets the same amounts and date. */}
+        <div>
+          <div className="mb-1 flex items-center justify-between text-xs text-fg-muted">
+            <span>Succeeding trip categories ({form.next_profile_ids.length} ticked)</span>
+            <span className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setForm((f) => ({ ...f, next_profile_ids: options.map((o) => o.value) }))}
+                className="font-semibold text-primary hover:underline"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm((f) => ({ ...f, next_profile_ids: [] }))}
+                className="font-semibold text-fg-muted hover:underline"
+              >
+                None
+              </button>
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Succeeding trip categories">
+            {options.map((o) => {
+              const on = form.next_profile_ids.includes(o.value);
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() =>
+                    setForm((f) => ({
+                      ...f,
+                      next_profile_ids: on
+                        ? f.next_profile_ids.filter((id) => id !== o.value)
+                        : [...f.next_profile_ids, o.value],
+                    }))
+                  }
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                    on ? "border-primary bg-primary/15 text-primary" : "border-border text-fg-muted hover:bg-surface-hover"
+                  }`}
+                >
+                  {on ? "✓ " : ""}
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="grid gap-2 sm:grid-cols-2">
-          <SearchSelect
-            value={form.next_profile_id}
-            options={options}
-            onChange={(o) => setForm((f) => ({ ...f, next_profile_id: o?.value || null }))}
-            placeholder="Succeeding trip category"
-          />
           <DateInput
             value={form.effective_from}
             onChange={(v) => setForm((f) => ({ ...f, effective_from: v }))}
             placeholder="Effective date"
-            className={input}
+            className={`${input} sm:col-span-2`}
           />
           {PARTS.map(([key, text]) => (
             <label key={key} className="text-xs text-fg-muted" htmlFor={`carry-${key}`}>
