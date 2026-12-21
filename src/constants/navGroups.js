@@ -51,6 +51,13 @@ export function getNavGroups(role) {
           moduleKey: "hris.employees",
         },
         {
+          // Superadmin only: every pay / money record of one person
+          // (backend app/api/admin/employee_ledger.py).
+          label: "Employee Transactions",
+          path: "/dashboard/employee-transactions",
+          roles: ["superadmin"],
+        },
+        {
           label: "Applicants",
           path: "/dashboard/applicants",
           roles: ["superadmin", "admin"],

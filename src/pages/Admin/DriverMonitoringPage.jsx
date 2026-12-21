@@ -284,6 +284,9 @@ function DailyTab({ onIncident }) {
   const [day, setDay] = useState("");
   const [data, setData] = useState(null);
   const [filter, setFilter] = useState("all");
+  // Location: "" = everyone, "cpdc" / "cdc" = that hub's drivers and
+  // helpers (by department: CpdcDriver / CpdcHelper, CdcDriver / CdcHelper).
+  const [loc, setLoc] = useState("");
 
   const load = useCallback(() => {
     getDailyMonitoring(day || undefined)
@@ -337,7 +340,9 @@ function DailyTab({ onIncident }) {
     }
   };
 
-  const rows = data.people
+  const atLoc = (r) => !loc || (r.department || "").toLowerCase().startsWith(loc);
+  const people = data.people.filter(atLoc);
+  const rows = people
     .map((r) => ({ ...r, day: data.day }))
     .filter((r) =>
       filter === "all"
@@ -346,9 +351,22 @@ function DailyTab({ onIncident }) {
           ? r.needs_action
           : filter === "hr"
             ? r.check?.status === "for_hr"
-            : r.activity === filter,
+            : filter === "no_check_out"
+              ? ["no_check_out", "assigned"].includes(r.activity) // same as its count
+              : r.activity === filter,
     );
-  const s = data.summary;
+  // Counts for the location picked (the server's summary when everyone).
+  const count = (fn) => people.filter(fn).length;
+  const s = loc
+    ? {
+        expected: people.length,
+        needs_action: count((r) => r.needs_action),
+        for_hr: count((r) => r.check?.status === "for_hr"),
+        checked_out: count((r) => r.activity === "checked_out"),
+        no_check_out: count((r) => ["no_check_out", "assigned"].includes(r.activity)),
+        leave: count((r) => r.activity === "leave"),
+      }
+    : data.summary;
   const chips = [
     ["all", "Everyone", s.expected],
     ["action", "Needs action", s.needs_action],
@@ -356,6 +374,11 @@ function DailyTab({ onIncident }) {
     ["checked_out", "Checked out", s.checked_out],
     ["no_check_out", "No check-out", s.no_check_out],
     ["leave", "Leave", s.leave],
+  ];
+  const locations = [
+    ["", "All"],
+    ["cpdc", "CPDC"],
+    ["cdc", "CDC"],
   ];
 
   return (
@@ -365,6 +388,24 @@ function DailyTab({ onIncident }) {
           Date
           <DateInput id="dm-day" value={day} max={data.today} onChange={setDay} className={input} />
         </label>
+        <div className={label}>
+          Location
+          <div role="group" aria-label="Location" className="flex overflow-hidden rounded-lg border border-border">
+            {locations.map(([key, text]) => (
+              <button
+                key={key || "all"}
+                type="button"
+                onClick={() => setLoc(key)}
+                aria-pressed={loc === key}
+                className={`px-3.5 py-2 text-sm font-semibold ${
+                  loc === key ? "bg-primary/15 text-primary" : "text-fg-muted hover:bg-surface-hover"
+                }`}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        </div>
         <p className="pb-2 text-sm text-fg-subtle">
           {longDay(data.day)}
           {data.day === data.today ? " (today)" : ""} · Cutoff {data.cutoff}

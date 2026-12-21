@@ -154,11 +154,11 @@ function ResultGroup({ label, items, more, onClose, query }) {
       </h3>
       <ul>
         {items.map((item, i) => (
-          <li key={`${item.path}-${i}`}>
+          <li key={`${item.path}-${i}`} className="flex items-center gap-1">
             <Link
               to={item.path}
               onClick={go(item.path)}
-              className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-fg">
@@ -172,6 +172,15 @@ function ResultGroup({ label, items, more, onClose, query }) {
               </span>
               <ChevronRight size={15} className="shrink-0 text-fg-subtle" />
             </Link>
+            {item.action && (
+              <Link
+                to={item.action.path}
+                onClick={go(item.action.path)}
+                className="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
+              >
+                {item.action.label}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

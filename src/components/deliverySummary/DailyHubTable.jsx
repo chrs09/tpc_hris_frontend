@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, X } from "lucide-react";
 
 // Delivery Summary -> Total Trips Summary -> DAILY:
 // Date | CPDC | CDC | ... | 10WV | Total. CPDC / CDC (and any other hub)
@@ -131,10 +131,13 @@ function TripsModal({ title, subtitle, trips, onClose }) {
 // tables the same one so they line up).
 export default function DailyHubTable({ table, bodyClass = "max-h-[60vh]" }) {
   const [open, setOpen] = useState(null); // { date, key }
+  // Click the Date header to flip: newest first (today on top) / oldest first.
+  const [newestFirst, setNewestFirst] = useState(true);
   if (!table) return null;
   const { columns } = table;
-  // Newest first, so today is on top.
-  const rows = [...table.rows].sort((a, b) => b.date.localeCompare(a.date));
+  const rows = [...table.rows].sort((a, b) =>
+    newestFirst ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date),
+  );
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
   const colTotals = Object.fromEntries(
     columns.map((c) => [
@@ -158,8 +161,19 @@ export default function DailyHubTable({ table, bodyClass = "max-h-[60vh]" }) {
           <table className="w-full text-sm text-fg">
             <thead className="sticky top-0">
               <tr>
-                <th className="bg-green-500 px-2 py-2 text-center text-xs font-bold text-black">
-                  Date
+                <th
+                  className="bg-green-500 px-2 py-2 text-center text-xs font-bold text-black"
+                  aria-sort={newestFirst ? "descending" : "ascending"}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setNewestFirst((v) => !v)}
+                    title={newestFirst ? "Newest first -- click for oldest first" : "Oldest first -- click for newest first"}
+                    className="inline-flex items-center gap-1 rounded px-1 hover:bg-black/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-black/40"
+                  >
+                    Date
+                    {newestFirst ? <ArrowDown size={12} /> : <ArrowUp size={12} />}
+                  </button>
                 </th>
                 {columns.map((c) => (
                   <th
