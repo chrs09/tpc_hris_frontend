@@ -1,12 +1,14 @@
 import api from "./services/api";
 
-// Employee Transactions (superadmin). Backend: app/api/admin/employee_ledger.py.
-export const searchLedgerPeople = async (q) =>
-  (await api.get("/employee-ledger/search", { params: { q } })).data;
+// Administrator -> Transactions (superadmin): one search across modules,
+// then the timeline of whatever was picked (employee, trip, customer,
+// supplier, vehicle, cash advance, expense, ticket).
+// Backend: app/api/admin/transactions.py (+ employee_ledger.py).
+export const searchTransactions = async (q) => (await api.get("/transactions/search", { params: { q } })).data;
 
-export const getEmployeeLedger = async (employeeId, { from, to } = {}) =>
+export const getTimeline = async (kind, id, { from, to } = {}) =>
   (
-    await api.get(`/employee-ledger/${employeeId}`, {
+    await api.get(`/transactions/${kind}/${id}`, {
       params: { ...(from ? { date_from: from } : {}), ...(to ? { date_to: to } : {}) },
     })
   ).data;

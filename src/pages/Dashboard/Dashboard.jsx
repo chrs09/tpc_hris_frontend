@@ -13,7 +13,7 @@ import TripManualEntriesPage from "../Admin/TripManualEntries";
 import TripChargesPage from "../Admin/TripChargesPage";
 import DriverMonitoringPage from "../Admin/DriverMonitoringPage";
 import HrApprovalsPage from "../Employee/HrApprovalsPage";
-import EmployeeLedgerPage from "../Admin/EmployeeLedgerPage";
+import TransactionsPage from "../Admin/TransactionsPage";
 import RouteRidesPage from "../Admin/RouteRidesPage";
 import CancelledTripsPage from "../Admin/CancelledTripsPage";
 import FuelRequestsRedirect from "../Admin/FuelRequestsRedirect";
@@ -81,6 +81,12 @@ import {
 } from "../../utils/impersonation";
 import ApprovalsPage from "../Approvals/ApprovalsPage";
 import DeliverySummary from "../Admin/DeliverySummary";
+
+// Old Employee Transactions links (bell, bookmarks) keep their ?query.
+function TransactionsRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/dashboard/transactions${search}`} replace />;
+}
 
 const Dashboard = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -216,7 +222,9 @@ const Dashboard = () => {
           <Route path="admin/customer-chart" element={<CustomerChart />} />
           <Route path="applicants" element={<ApplicantsPage />} />
           <Route path="hr-approvals" element={<HrApprovalsPage />} />
-          <Route path="employee-transactions" element={<EmployeeLedgerPage />} />
+          <Route path="transactions" element={<TransactionsPage />} />
+          {/* Old address (was under HRIS as Employee Transactions). */}
+          <Route path="employee-transactions" element={<TransactionsRedirect />} />
           <Route path="applicant/questionaire" element={<Questionaire />} />
           <Route
             path="schedule-templates"
