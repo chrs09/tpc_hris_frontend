@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from "lucide-react";
+import { FileText, History as HistoryIcon, Image as ImageIcon, Paperclip, Trash2, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
@@ -17,6 +17,7 @@ import {
   getLoanApprovals,
   getLoanDocuments,
   getLoanEmployees,
+  getLoanHistory,
   getLoanPayments,
   getLoans,
   setLoanStatus,
@@ -80,6 +81,7 @@ export default function LoanAmortization() {
   const [form, setForm] = useState(null); // { id?, ...fields } | null
   const [saving, setSaving] = useState(false);
   const [paymentsFor, setPaymentsFor] = useState(null); // loan row
+  const [historyFor, setHistoryFor] = useState(null); // loan row
   const [documentsFor, setDocumentsFor] = useState(null); // loan row
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get("view") === "approvals" ? "approvals" : "loans";
@@ -388,6 +390,14 @@ export default function LoanAmortization() {
                           <Paperclip size={12} />
                           Documents ({loan.documents || 0})
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setHistoryFor(loan)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-fg-muted hover:bg-surface-hover hover:text-fg"
+                        >
+                          <HistoryIcon size={12} />
+                          History
+                        </button>
                         {canEdit && (
                           <>
                             <button
@@ -613,6 +623,8 @@ export default function LoanAmortization() {
         />
       )}
 
+      {historyFor && <HistoryModal loan={historyFor} onClose={() => setHistoryFor(null)} />}
+
       {paymentsFor && (
         <PaymentsModal
           loan={paymentsFor}
@@ -621,6 +633,106 @@ export default function LoanAmortization() {
           onChanged={replace}
         />
       )}
+    </div>
+  );
+}
+
+// Everything done to the loan: added, edited (old -> new), change
+// requested / approved / rejected, cancelled / reopened, payments by hand,
+// documents.
+const HISTORY_TONE = {
+  approved: "success",
+  change_approved: "success",
+  rejected: "danger",
+  change_rejected: "danger",
+  cancelled: "danger",
+  change_requested: "warning",
+  approved_step: "warning",
+};
+
+function HistoryModal({ loan, onClose }) {
+  const [rows, setRows] = useState(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+
+  useEffect(() => {
+    const run = async () => {
+      try {
+        setRows(await getLoanHistory(loan.id));
+      } catch (err) {
+        toast.error(errorText(err, "Couldn't load the history."));
+        closeRef.current();
+      }
+    };
+    run();
+  }, [loan.id]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-t-2xl border border-border bg-surface sm:rounded-2xl">
+        <div className="flex items-start justify-between border-b border-border px-5 py-4">
+          <div>
+            <h2 className="text-lg font-semibold text-fg">
+              {loan.employee_name} · {TYPES[loan.loan_type]} loan
+            </h2>
+            <p className="text-xs text-fg-subtle">History, newest first</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-lg px-2 py-1 text-xl leading-none text-fg-subtle hover:bg-surface-hover hover:text-fg"
+          >
+            &times;
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {!rows ? (
+            <p className="text-sm text-fg-subtle">Loading...</p>
+          ) : rows.length === 0 ? (
+            <p className="text-sm text-fg-subtle">Nothing recorded yet.</p>
+          ) : (
+            <ol className="space-y-3">
+              {rows.map((h) => (
+                <li key={h.id} className="rounded-xl border border-border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <StatusPill tone={HISTORY_TONE[h.action] || "neutral"}>{h.label}</StatusPill>
+                    <span className="text-xs text-fg-subtle">
+                      {h.by || "--"} · {h.at || ""}
+                    </span>
+                  </div>
+                  {h.changes.length > 0 && (
+                    <table className="mt-2 w-full text-xs">
+                      <tbody>
+                        {h.changes.map((c, i) => (
+                          <tr key={i} className="border-t border-border first:border-t-0">
+                            <td className="py-1 pr-3 text-fg-subtle">{c.label}</td>
+                            <td className="py-1 text-fg">
+                              {c.from != null && (
+                                <>
+                                  <span className="text-fg-subtle line-through">{c.from}</span>
+                                  <span className="px-1.5 text-fg-subtle">→</span>
+                                </>
+                              )}
+                              <span className="font-medium">{c.to}</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {h.note && <p className="mt-2 text-xs text-fg-muted">{h.note}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -26,6 +26,9 @@ export const getLoanPayments = async (id) => (await api.get(`/loan-amortization/
 
 // Documents on a loan (application, statement ...):
 // [{ id, file_url, extension, uploaded_by, created_at }].
+// Who added / edited / approved / cancelled ... newest first.
+export const getLoanHistory = async (id) => (await api.get(`/loan-amortization/${id}/history`)).data;
+
 export const getLoanDocuments = async (id) => (await api.get(`/loan-amortization/${id}/documents`)).data;
 
 // files: File[] (PDF, photo, Word, Excel; up to 10 MB each, 10 at a time).
