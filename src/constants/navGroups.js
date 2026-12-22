@@ -89,6 +89,14 @@ export function getNavGroups(role) {
           roles: ["superadmin", "admin"],
           moduleKey: "hris.government_contributions",
         },
+        {
+          // SSS / Pag-IBIG loans payroll pays down every cutoff. Moved
+          // from Finance; same URL and Org Chart tick (finance.loan_amortization).
+          label: "Loan Amortization",
+          path: "/dashboard/finance/loans",
+          roles: ["superadmin", "admin"],
+          moduleKey: "finance.loan_amortization",
+        },
       ],
     },
     {
@@ -233,7 +241,7 @@ export function getNavGroups(role) {
           approverKind: "trip_helper_change",
         },
         {
-          // Loans (and loan changes) entered on Finance -> Loan Amortization:
+          // Loans (and loan changes) entered on HRIS -> Loan Amortization:
           // Org Chart heads with Loan Amortization ticked, from the encoder up.
           label: "Loan Amortization",
           path: "/dashboard/approvals?tab=loan_amortization",
@@ -533,13 +541,6 @@ export function getNavGroups(role) {
           path: "/dashboard/finance/banks",
           roles: ["superadmin"],
           moduleKey: "finance.bank_master",
-        },
-        {
-          // SSS / Pag-IBIG loans payroll pays down every cutoff.
-          label: "Loan Amortization",
-          path: "/dashboard/finance/loans",
-          roles: ["superadmin", "admin"],
-          moduleKey: "finance.loan_amortization",
         },
         {
           // Cash advance adjustments / deduction reversals: filed by Cash

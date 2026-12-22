@@ -13,7 +13,6 @@ import { matchesSearch } from "../../utils/search";
 import {
   addLoanPayment,
   createLoan,
-  deleteLoan,
   deleteLoanDocument,
   getLoanApprovals,
   getLoanDocuments,
@@ -194,19 +193,6 @@ export default function LoanAmortization() {
     }
   };
 
-  const remove = async (loan) => {
-    const ok = await confirmDialog(`Delete ${loan.employee_name}'s ${TYPES[loan.loan_type]} loan? It was never deducted.`, {
-      confirmText: "Delete",
-    });
-    if (!ok) return;
-    try {
-      await deleteLoan(loan.id);
-      setLoans((prev) => prev.filter((l) => l.id !== loan.id));
-    } catch (err) {
-      toast.error(errorText(err, "Couldn't delete the loan."));
-    }
-  };
-
   const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
   const formTotal = Number(form?.monthly_amortization || 0) * Number(form?.terms_months || 0);
   const perCutoff =
@@ -216,7 +202,7 @@ export default function LoanAmortization() {
 
   return (
     <div className="space-y-5">
-      <SectionTabs group="Finance" />
+      <SectionTabs group="HRIS" />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -418,15 +404,6 @@ export default function LoanAmortization() {
                                 className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-fg-muted hover:bg-surface-hover"
                               >
                                 {loan.status === "CANCELLED" ? "Reopen" : "Cancel"}
-                              </button>
-                            )}
-                            {loan.payments === 0 && (
-                              <button
-                                type="button"
-                                onClick={() => remove(loan)}
-                                className="rounded-lg border border-danger/40 px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger/10"
-                              >
-                                Delete
                               </button>
                             )}
                           </>
