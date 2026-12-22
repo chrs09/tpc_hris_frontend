@@ -9,6 +9,9 @@ import SearchInput from "../ui/searchInput/SearchInput";
 import ViewModeSwitch from "../ui/viewModeSwitch/ViewModeSwitch";
 import Pagination from "../ui/pagination/Pagination";
 import { TABLE_HEAD, TABLE_ROW } from "../ui/table/tableStyles";
+import SortFilterTh from "../ui/table/SortFilterTh";
+import useTableControls from "../../hooks/useTableControls";
+import { PIPELINE_COLUMNS } from "./tripTableColumns";
 import { EditHelpersModal, HelpersCell } from "./TripHelpers";
 import Pill from "../ui/statusPill/StatusPill";
 import DateInput from "../ui/datePicker/DateInput";
@@ -246,8 +249,12 @@ const TripApprovalPipeline = ({
     ).map((s) => ({ value: s.value, label: s.label })),
   ];
   const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
-  const rows =
+  const pageRows =
     !status && page === 1 ? [...manualRides, ...data.items] : data.items;
+  // Header sort + Excel-style column filters -- on the trips of this page
+  // (the list is paged by the server; raise "per page" to cover more).
+  const tc = useTableControls(pageRows, PIPELINE_COLUMNS);
+  const rows = tc.rows;
 
   return (
     <div>
@@ -340,30 +347,49 @@ const TripApprovalPipeline = ({
 
       {loading ? (
         <p className="py-8 text-center text-sm text-fg-subtle">Loading...</p>
-      ) : rows.length === 0 ? (
+      ) : pageRows.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-fg-subtle">
           {debouncedSearch || status ? "No trips match your filters." : "No trips in approval yet."}
         </div>
       ) : (
         <>
+          {(tc.filtered || tc.sort) && (
+            <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-fg-subtle">
+              <span>
+                Sort and column filters apply to the {pageRows.length} trips on this page. Showing {rows.length}.
+              </span>
+              {tc.filtered && (
+                <button type="button" onClick={tc.clear} className="font-medium text-primary hover:underline">
+                  Clear column filters
+                </button>
+              )}
+            </div>
+          )}
           {/* DESKTOP */}
           <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface md:block">
             <table className="w-full text-sm text-fg">
               <thead className={TABLE_HEAD}>
                 <tr>
-                  <th className="px-4 py-3 text-left font-semibold">Trip Code</th>
-                  <th className="px-4 py-3 text-left font-semibold">Driver</th>
-                  <th className="px-4 py-3 text-left font-semibold">Shipment No.</th>
-                  <th className="px-4 py-3 text-left font-semibold">Truck Type</th>
-                  <th className="px-4 py-3 text-left font-semibold">Stores</th>
-                  <th className="px-4 py-3 text-left font-semibold">Helpers</th>
-                  <th className="px-4 py-3 text-left font-semibold">Trip Date</th>
-                  <th className="px-4 py-3 text-left font-semibold">Status</th>
-                  <th className="px-4 py-3 text-left font-semibold">Now at</th>
+                  <SortFilterTh tc={tc} col="trip_code">Trip Code</SortFilterTh>
+                  <SortFilterTh tc={tc} col="driver">Driver</SortFilterTh>
+                  <SortFilterTh tc={tc} col="ticket">Shipment No.</SortFilterTh>
+                  <SortFilterTh tc={tc} col="truck_type">Truck Type</SortFilterTh>
+                  <SortFilterTh tc={tc} col="stores">Stores</SortFilterTh>
+                  <SortFilterTh tc={tc} col="helpers">Helpers</SortFilterTh>
+                  <SortFilterTh tc={tc} col="trip_date">Trip Date</SortFilterTh>
+                  <SortFilterTh tc={tc} col="status">Status</SortFilterTh>
+                  <SortFilterTh tc={tc} col="now_at">Now at</SortFilterTh>
                   <th className="px-4 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
+                {rows.length === 0 && (
+                  <tr>
+                    <td colSpan={10} className="px-4 py-6 text-center text-fg-subtle">
+                      No trips on this page match the column filters.
+                    </td>
+                  </tr>
+                )}
                 {rows.map((trip) => (
                   <tr key={trip.id} className={TABLE_ROW}>
                     <td className="px-4 py-3">

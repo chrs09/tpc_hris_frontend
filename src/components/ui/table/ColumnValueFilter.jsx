@@ -10,7 +10,8 @@ import { ChevronDown, Filter } from "lucide-react";
 // options:  [{ value, label, count? }]
 // selected: Set of values shown, or null = all shown
 // onChange: (Set | null) => void  (null when everything is ticked)
-export default function ColumnValueFilter({ label, options, selected, onChange }) {
+// compact:  the trigger is just a funnel icon (for a header that also sorts)
+export default function ColumnValueFilter({ label, options, selected, onChange, compact = false }) {
   const [open, setOpen] = useState(false);
   const [find, setFind] = useState("");
   const [pos, setPos] = useState(null);
@@ -78,13 +79,18 @@ export default function ColumnValueFilter({ label, options, selected, onChange }
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`Filter ${label}`}
+        title={active ? `Filtered: ${selected.size} shown` : `Filter ${label}`}
         className={`inline-flex items-center gap-1 rounded-md px-1 py-0.5 uppercase tracking-wider hover:bg-surface-hover hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-          active ? "text-primary" : ""
+          active ? "text-primary" : compact ? "opacity-50 hover:opacity-100" : ""
         }`}
       >
-        {label}
-        {active ? <Filter size={12} className="fill-current" /> : <ChevronDown size={12} />}
-        {active && <span className="normal-case tracking-normal">({selected.size})</span>}
+        {!compact && label}
+        {active || compact ? (
+          <Filter size={12} className={active ? "fill-current" : ""} />
+        ) : (
+          <ChevronDown size={12} />
+        )}
+        {active && !compact && <span className="normal-case tracking-normal">({selected.size})</span>}
       </button>
       {open &&
         pos &&

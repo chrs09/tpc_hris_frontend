@@ -14,6 +14,9 @@ import ViewModeSwitch from "../ui/viewModeSwitch/ViewModeSwitch";
 import { ChevronRight } from "lucide-react";
 import { matchesSearch } from "../../utils/search";
 import { TABLE_HEAD, TABLE_ROW } from "../ui/table/tableStyles";
+import SortFilterTh from "../ui/table/SortFilterTh";
+import useTableControls from "../../hooks/useTableControls";
+import { ACTIVE_COLUMNS } from "./tripTableColumns";
 import Pill from "../ui/statusPill/StatusPill";
 
 // Badge color per current_step -- mirrors CURRENT_STEP_LABELS in
@@ -102,8 +105,12 @@ const ActiveTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPhon
       trip.current_stop,
     ),
   );
+  // Header sort + Excel-style column filters.
+  const tc = useTableControls(filteredTrips, ACTIVE_COLUMNS);
+  const shownTrips = tc.rows;
+  const emptyText = trips.length ? "No trips match the filters" : "No active trips";
   const { page, setPage, totalPages, paginatedItems } = usePagination(
-    filteredTrips,
+    shownTrips,
     10,
   );
 
@@ -113,6 +120,11 @@ const ActiveTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPhon
         {onPhoneViewChange && (
           <ViewModeSwitch value={phoneView} onChange={onPhoneViewChange} className="md:hidden" />
         )}
+        {tc.filtered && (
+          <button type="button" onClick={tc.clear} className="text-xs font-medium text-primary hover:underline">
+            Clear column filters
+          </button>
+        )}
         <SearchInput value={search} onChange={setSearch} placeholder="Search driver, trip, shipment..." />
       </div>
       {/* DESKTOP TABLE */}
@@ -120,24 +132,24 @@ const ActiveTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPhon
         <table className="w-full text-fg text-sm">
           <thead className={TABLE_HEAD}>
             <tr>
-              <th className="px-4 py-3 text-left font-semibold">Driver</th>
-              <th className="px-4 py-3 text-left font-semibold">Dispatched By</th>
-              <th className="px-4 py-3 text-left font-semibold">Trip Code</th>
-              <th className="px-4 py-3 text-left font-semibold">Ticket</th>
-              <th className="px-4 py-3 text-left font-semibold">Truck Type</th>
-              <th className="px-4 py-3 text-left font-semibold">Started</th>
-              <th className="px-4 py-3 text-left font-semibold">Status</th>
-              <th className="px-4 py-3 text-left font-semibold">Helpers</th>
-              <th className="px-4 py-3 text-left font-semibold">Current Stop</th>
+              <SortFilterTh tc={tc} col="driver">Driver</SortFilterTh>
+              <SortFilterTh tc={tc} col="dispatched_by">Dispatched By</SortFilterTh>
+              <SortFilterTh tc={tc} col="trip_code">Trip Code</SortFilterTh>
+              <SortFilterTh tc={tc} col="ticket">Ticket</SortFilterTh>
+              <SortFilterTh tc={tc} col="truck_type">Truck Type</SortFilterTh>
+              <SortFilterTh tc={tc} col="started">Started</SortFilterTh>
+              <SortFilterTh tc={tc} col="status">Status</SortFilterTh>
+              <SortFilterTh tc={tc} col="helpers">Helpers</SortFilterTh>
+              <SortFilterTh tc={tc} col="current_stop">Current Stop</SortFilterTh>
               <th className="px-4 py-3 text-right font-semibold">Actions</th>
             </tr>
           </thead>
 
           <tbody>
-            {trips.length === 0 ? (
+            {shownTrips.length === 0 ? (
               <tr>
                 <td colSpan="10" className="text-center py-6 text-fg-subtle">
-                  No active trips
+                  {emptyText}
                 </td>
               </tr>
             ) : (
@@ -203,8 +215,8 @@ const ActiveTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPhon
       {/* MOBILE LIST -- one short row per trip, tap for the details */}
       {phoneView === "list" && (
         <div className="md:hidden overflow-hidden rounded-xl border border-border bg-surface">
-          {trips.length === 0 ? (
-            <div className="py-6 text-center text-fg-subtle">No active trips</div>
+          {shownTrips.length === 0 ? (
+            <div className="py-6 text-center text-fg-subtle">{emptyText}</div>
           ) : (
             paginatedItems.map((trip, index) => (
               <button
@@ -244,8 +256,8 @@ const ActiveTripsMonitor = ({ trips = [], onChanged, phoneView = "cards", onPhon
 
       {/* MOBILE CARDS */}
       <div className={`md:hidden flex flex-col gap-3 ${phoneView === "list" ? "hidden" : ""}`}>
-        {trips.length === 0 ? (
-          <div className="text-center text-fg-subtle py-6">No active trips</div>
+        {shownTrips.length === 0 ? (
+          <div className="text-center text-fg-subtle py-6">{emptyText}</div>
         ) : (
           paginatedItems.map((trip) => (
             <div
