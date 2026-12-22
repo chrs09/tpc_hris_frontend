@@ -360,6 +360,20 @@ export const MODULE_GROUPS = [
     ],
   },
   {
+    // Stock in (phase 1): receiving from suppliers (scan the delivery
+    // receipt), moves, empties owed, items & locations
+    // (app/api/inventory.py).
+    key: "inventory",
+    label: "Inventory",
+    submodules: [
+      { key: "stock", label: "Stock on hand", path: "/dashboard/inventory/stock" },
+      { key: "receiving", label: "Receiving", path: "/dashboard/inventory/receiving" },
+      { key: "moves", label: "Stock moves", path: "/dashboard/inventory/moves" },
+      { key: "empties", label: "Empties", path: "/dashboard/inventory/empties" },
+      { key: "setup", label: "Items & locations", path: "/dashboard/inventory/setup" },
+    ],
+  },
+  {
     key: "administrator",
     label: "Administrator",
     submodules: [

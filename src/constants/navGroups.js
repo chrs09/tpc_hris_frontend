@@ -552,6 +552,18 @@ export function getNavGroups(role) {
       ],
     },
     {
+      // Inventory (phase 1: stock in). Superadmin + Org Chart ticks
+      // (inventory.*). Backend: app/api/inventory.py.
+      label: "Inventory",
+      children: [
+        { label: "Stock on hand", path: "/dashboard/inventory/stock", roles: ["superadmin"], moduleKey: "inventory.stock" },
+        { label: "Receiving", path: "/dashboard/inventory/receiving", roles: ["superadmin"], moduleKey: "inventory.receiving" },
+        { label: "Stock moves", path: "/dashboard/inventory/moves", roles: ["superadmin"], moduleKey: "inventory.moves" },
+        { label: "Empties", path: "/dashboard/inventory/empties", roles: ["superadmin"], moduleKey: "inventory.empties" },
+        { label: "Items & locations", path: "/dashboard/inventory/setup", roles: ["superadmin"], moduleKey: "inventory.setup" },
+      ],
+    },
+    {
       // Point of Sale -- UI only for now (sample data in localStorage,
       // see src/pages/POS/posData.js). Role-based until the backend and
       // its module key exist.

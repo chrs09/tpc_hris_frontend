@@ -67,6 +67,11 @@ import CostCenters from "../Finance/CostCenters";
 import ExpenseParticulars from "../Finance/ExpenseParticulars";
 import ExpenseSummary from "../Finance/ExpenseSummary";
 import StockIssuance from "../Finance/StockIssuance";
+import Empties from "../Inventory/Empties";
+import InventorySetup from "../Inventory/InventorySetup";
+import Receiving from "../Inventory/Receiving";
+import StockMoves from "../Inventory/StockMoves";
+import StockOnHand from "../Inventory/StockOnHand";
 import LoanAmortization from "../Finance/LoanAmortization";
 import CashAdvanceCorrections from "../Finance/CashAdvanceCorrections";
 import SettingsPage from "../Admin/SettingsPage";
@@ -256,6 +261,12 @@ const Dashboard = () => {
           <Route path="finance/particulars" element={<ExpenseParticulars />} />
           <Route path="finance/expense-summary" element={<ExpenseSummary />} />
           <Route path="finance/stock-issuance" element={<StockIssuance />} />
+          <Route path="inventory" element={<Navigate to="/dashboard/inventory/stock" replace />} />
+          <Route path="inventory/stock" element={<StockOnHand />} />
+          <Route path="inventory/receiving" element={<Receiving />} />
+          <Route path="inventory/moves" element={<StockMoves />} />
+          <Route path="inventory/empties" element={<Empties />} />
+          <Route path="inventory/setup" element={<InventorySetup />} />
           <Route path="admin/stock-issuance" element={<Navigate to="/dashboard/finance/stock-issuance" replace />} />
           <Route path="finance/loans" element={<LoanAmortization />} />
           <Route path="finance/ca-corrections" element={<CashAdvanceCorrections />} />
