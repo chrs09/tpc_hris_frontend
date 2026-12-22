@@ -48,7 +48,9 @@ import {
   getTripChargesForCutoff,
 } from "../../api/payroll/payroll_deductions";
 import PayrollStatusBar from "../../components/payroll/PayrollStatusBar";
-import { getSssBasis } from "../../api/govContributions";
+import { getSssBasis, getPhilhealthSettings } from "../../api/govContributions";
+import { computePhilhealth, PHILHEALTH_DEFAULT } from "../../utils/payroll/philhealth";
+import { getMinimumWages, wageOn } from "../../api/minimumWages";
 import { payrollStatusLabel } from "../../utils/payroll/payrollStatus";
 import {
   getPayrollRun,
@@ -199,8 +201,14 @@ const PayrollList = () => {
   const [holidays, setHolidays] = useState([]);
   // SSS basis per payroll type (HRIS -> Government Contributions).
   const [sssBasis, setSssBasis] = useState({ Monthly: "basic", Daily: "basic", Weekly: "basic" });
+  const [philhealthSettings, setPhilhealthSettings] = useState(PHILHEALTH_DEFAULT);
+  // Administrator -> Minimum Wage (per-trip PhilHealth uses the one in
+  // effect on the cutoff's end; none = the PhilHealth setting's fallback).
+  const [minimumWages, setMinimumWages] = useState([]);
   useEffect(() => {
     getSssBasis().then(setSssBasis).catch(() => {});
+    getPhilhealthSettings().then(setPhilhealthSettings).catch(() => {});
+    getMinimumWages().then(setMinimumWages).catch(() => {});
   }, []);
 
   // Manual per-employee, per-cutoff entries that aren't computed from
@@ -1575,9 +1583,22 @@ const PayrollList = () => {
         // Per-trip drivers / helpers: everything is worked out from this
         // cutoff's trip pay + Others (their gross), monthly = x2.
         const tripGross = tripPay + others;
-        const computedPhilhealth = isTripBasedEmployee
-          ? tripGross * 0.025
-          : semiMonthlyBasic * 0.025;
+        // PhilHealth table (HRIS -> Government Contributions): MBS from
+        // monthly basic / daily rate x 313 / 12 / minimum wage (per trip),
+        // floor + ceiling, employee half split per cutoff.
+        const phic = computePhilhealth({
+          kind: isTripBasedEmployee ? "trip" : isMonthlyRateType ? "monthly" : "daily",
+          monthlyBasic,
+          dailyRate: rate,
+          cutoffStart: activePeriod?.cutoffStart,
+          cutoffEnd: activePeriod?.cutoffEnd,
+          settings: {
+            ...philhealthSettings,
+            min_wage:
+              wageOn(minimumWages, activePeriod?.cutoffEnd)?.daily_wage ?? philhealthSettings.min_wage,
+          },
+        });
+        const computedPhilhealth = phic.amount;
         const annualForTax = isTripBasedEmployee
           ? tripGross * 2 * 12
           : annualBasicForContributions;
@@ -1844,6 +1865,9 @@ const PayrollList = () => {
             sssBasisKind,
             sssComputed: has("sss") ? computedSSS : 0,
             philhealthDeduction,
+            philhealthNote: has("philhealth") ? phic.note : "",
+            philhealthBase: has("philhealth") ? phic.base : 0,
+            philhealthComputed: has("philhealth") ? computedPhilhealth : 0,
             pagibigDeduction,
             withholdingTax,
             ...loanFields,
@@ -1947,6 +1971,9 @@ const PayrollList = () => {
           sssBasisKind,
           sssComputed: has("sss") ? computedSSS : 0,
           philhealthDeduction,
+          philhealthNote: has("philhealth") ? phic.note : "",
+          philhealthBase: has("philhealth") ? phic.base : 0,
+          philhealthComputed: has("philhealth") ? computedPhilhealth : 0,
           pagibigDeduction,
           withholdingTax,
           ...loanFields,
@@ -1989,6 +2016,8 @@ const PayrollList = () => {
     tripPaid,
     driverPaid,
     sssBasis,
+    philhealthSettings,
+    minimumWages,
   ]);
 
   // Holidays inside the selected cutoff, oldest first.
@@ -3249,6 +3278,18 @@ The pay run now shows this snapshot. Next: Submit for Review. Until it's submitt
                             )
                           }
                         />
+                      )}
+                      {row.philhealthNote && (
+                        <p
+                          className="mt-1 max-w-[11rem] text-[10px] leading-tight text-fg-subtle"
+                          title={row.philhealthNote}
+                        >
+                          MBS ₱{Number(row.philhealthBase || 0).toFixed(2)}
+                          {row.philhealthComputed > 0 &&
+                          Number(row.philhealthDeduction || 0) !== row.philhealthComputed
+                            ? ` · table ₱${row.philhealthComputed.toFixed(2)} (edited)`
+                            : ""}
+                        </p>
                       )}
                     </td>
 

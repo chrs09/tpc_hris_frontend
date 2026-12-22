@@ -388,6 +388,7 @@ export const MODULE_GROUPS = [
         path: "/dashboard/cash-advance-settings",
       },
       { key: "holidays", label: "Holidays", path: "/dashboard/holidays" },
+      { key: "minimum_wage", label: "Minimum Wage", path: "/dashboard/minimum-wage" },
       { key: "error_logs", label: "Error Logs", path: "/dashboard/error-logs" },
       // Everyone can file tickets; this grants seeing every ticket and
       // managing ticket categories.

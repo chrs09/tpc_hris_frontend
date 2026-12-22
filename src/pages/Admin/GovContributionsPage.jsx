@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { getMinimumWages, wageOn } from "../../api/minimumWages";
 import { History, X } from "lucide-react";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
@@ -12,6 +13,8 @@ import {
   getGovNumberHistory,
   getSssBasis,
   saveSssBasis,
+  getPhilhealthSettings,
+  savePhilhealthSettings,
   searchGovNumbers,
   updateGovContribution,
 } from "../../api/govContributions";
@@ -146,6 +149,116 @@ function SssBasisCard({ canEdit }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const PHIC_FIELDS = [
+  { key: "rate", label: "Premium rate (%)", step: "0.1" },
+  { key: "floor", label: "MBS floor (₱)", step: "0.01" },
+  { key: "ceiling", label: "MBS ceiling (₱)", step: "0.01" },
+  { key: "factor", label: "Days factor", step: "1" },
+];
+
+const PHIC_DEFAULT = { rate: 5, floor: 10000, ceiling: 100000, factor: 313, min_wage: 582 };
+
+// PhilHealth table payroll uses (see utils/payroll/philhealth.js).
+function PhilhealthCard({ canEdit }) {
+  const [saved, setSaved] = useState(null);
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [wages, setWages] = useState([]);
+
+  useEffect(() => {
+    getMinimumWages().then(setWages).catch(() => {});
+    const run = async () => {
+      let data = PHIC_DEFAULT;
+      try {
+        data = await getPhilhealthSettings();
+      } catch {
+        /* defaults */
+      }
+      setSaved(data);
+      setForm(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])));
+    };
+    run();
+  }, []);
+
+  const dirty = saved && form && PHIC_FIELDS.some((f) => Number(form[f.key]) !== Number(saved[f.key]));
+  const n = (k) => Number(form?.[k] || 0);
+  const minWage = Number(wageOn(wages, todayISO())?.daily_wage || 0);
+  const exampleMbs = (minWage * n("factor")) / 12;
+  const exampleBase = Math.min(Math.max(exampleMbs, n("floor")), n("ceiling") || Infinity);
+  const exampleEe = (exampleBase * n("rate")) / 100 / 2;
+
+  const save = async () => {
+    try {
+      setSaving(true);
+      const data = await savePhilhealthSettings(
+        Object.fromEntries(PHIC_FIELDS.map((f) => [f.key, Number(form[f.key])])),
+      );
+      setSaved(data);
+      toast.success("PhilHealth table saved.");
+    } catch (err) {
+      toast.error(errorText(err, "Couldn't save."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-fg">PhilHealth premium</p>
+          <p className="text-xs text-fg-subtle">
+            Monthly Basic Salary (MBS): monthly-paid = monthly basic; daily / weekly-paid = daily
+            rate × factor ÷ 12; per trip = minimum daily wage × factor ÷ 12. MBS is kept between
+            the floor and ceiling. Premium = MBS × rate, half employee and half employer. The
+            employee half is split over the two cutoffs; weekly pay runs take it in the month's last
+            week. Applies the next time a payroll is generated.
+          </p>
+        </div>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={save}
+            disabled={!dirty || saving}
+            className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-40"
+          >
+            {saving ? "Saving..." : "Save"}
+          </button>
+        )}
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {PHIC_FIELDS.map((f) => (
+          <label key={f.key} className="block">
+            <span className="mb-1 block text-xs font-medium text-fg-muted">{f.label}</span>
+            <input
+              type="number"
+              step={f.step}
+              min="0"
+              disabled={!canEdit || !form}
+              value={form?.[f.key] ?? ""}
+              onChange={(e) => setForm((p) => ({ ...p, [f.key]: e.target.value }))}
+              className="w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-fg disabled:opacity-60"
+            />
+          </label>
+        ))}
+      </div>
+      {form && (
+        <p className="mt-2 text-xs text-fg-subtle">
+          Minimum wage comes from Administrator → Minimum Wage
+          {minWage ? "" : " (none added yet)"}. Per trip today: {minWage} × {n("factor")} ÷ 12 = ₱{exampleMbs.toFixed(2)} MBS →
+          employee ₱{exampleEe.toFixed(2)}/month (₱{(exampleEe / 2).toFixed(2)} per cutoff), employer
+          ₱{exampleEe.toFixed(2)}/month.
+        </p>
+      )}
     </div>
   );
 }
@@ -292,6 +405,7 @@ export default function GovContributionsPage() {
       </div>
 
       <SssBasisCard canEdit={canEdit} />
+      <PhilhealthCard canEdit={canEdit} />
 
       <div className="flex flex-wrap gap-2">
         {[["All", (rows || []).length], ...departments].map(([name, count]) => (

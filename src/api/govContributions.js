@@ -18,6 +18,13 @@ export const getSssBasis = async () => (await api.get("/government-contributions
 export const saveSssBasis = async (payload) =>
   (await api.put("/government-contributions/settings/sss-basis", payload)).data;
 
+// PhilHealth table: { rate, floor, ceiling, factor, min_wage }.
+export const getPhilhealthSettings = async () =>
+  (await api.get("/government-contributions/settings/philhealth")).data;
+
+export const savePhilhealthSettings = async (payload) =>
+  (await api.put("/government-contributions/settings/philhealth", payload)).data;
+
 // Partial: any of the numbers and has_* ticks.
 export const updateGovContribution = async (employeeId, payload) => {
   const res = await api.put(`/government-contributions/${employeeId}`, payload);

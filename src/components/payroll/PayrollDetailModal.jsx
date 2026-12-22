@@ -515,6 +515,9 @@ const PayrollDetailModal = ({
                   <p className="font-bold text-red-600">
                     ₱{Number(payroll.philhealthDeduction || 0).toFixed(2)}
                   </p>
+                  {payroll.philhealthNote && (
+                    <p className="mt-1 text-[11px] text-fg-subtle">{payroll.philhealthNote}</p>
+                  )}
                 </div>
 
                 <div className="border border-border rounded-lg p-3">

@@ -52,6 +52,7 @@ import IncentiveRunsPage from "../Payroll/IncentiveRunsPage";
 import IncentiveReportsPage from "../Payroll/IncentiveReportsPage";
 import ContributionTablesPage from "../Payroll/ContributionTablesPage";
 import HolidaysPage from "../Holiday/HolidaysPage";
+import MinimumWagePage from "../Admin/MinimumWagePage";
 import ErrorLogsPage from "../Admin/ErrorLogsPage";
 import SystemLogsPage from "../Admin/SystemLogsPage";
 import ConfidentialViewsPage from "../Admin/ConfidentialViewsPage";
@@ -203,6 +204,7 @@ const Dashboard = () => {
             element={<Navigate to="/dashboard/approvals?tab=attendance" replace />}
           />
           <Route path="holidays" element={<HolidaysPage />} />
+          <Route path="minimum-wage" element={<MinimumWagePage />} />
           <Route path="error-logs" element={<ErrorLogsPage />} />
           <Route path="system-logs" element={<SystemLogsPage />} />
           <Route path="confidential-views" element={<ConfidentialViewsPage />} />

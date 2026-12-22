@@ -675,6 +675,14 @@ export function getNavGroups(role) {
           moduleKey: "administrator.holidays",
         },
         {
+          // Minimum daily wage by effective date; payroll's PhilHealth for
+          // per-trip drivers / helpers uses it (wage x 313 / 12).
+          label: "Minimum Wage",
+          path: "/dashboard/minimum-wage",
+          roles: ["superadmin"],
+          moduleKey: "administrator.minimum_wage",
+        },
+        {
           // Superadmin only, no module key -- can't be granted to others.
           label: "Companies",
           path: "/dashboard/companies",
