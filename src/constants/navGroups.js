@@ -91,11 +91,11 @@ export function getNavGroups(role) {
         },
         {
           // SSS / Pag-IBIG loans payroll pays down every cutoff. Moved
-          // from Finance; same URL and Org Chart tick (finance.loan_amortization).
+          // from Finance (same URL); access tick is under HRIS now.
           label: "Loan Amortization",
           path: "/dashboard/finance/loans",
           roles: ["superadmin", "admin"],
-          moduleKey: "finance.loan_amortization",
+          moduleKey: "hris.loan_amortization",
         },
       ],
     },

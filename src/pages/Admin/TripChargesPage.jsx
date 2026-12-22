@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { FileText, Upload, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import SearchSelect from "../../components/SearchSelect";
 import { promptDialog } from "../../components/ui/dialog/dialogService";
@@ -99,6 +100,11 @@ const suggestedChargeable = (form) => {
   return null;
 };
 
+// One shortage line: qty, material code, description, unit price, amount.
+const blankItem = () => ({ qty: "", material_code: "", description: "", unit_price: "", amount: "" });
+const str = (v) => (v === null || v === undefined ? "" : String(v));
+const itemsTotal = (items) => round2(items.reduce((sum, it) => sum + Number(it.amount || 0), 0));
+
 const emptyForm = (chargeType) => ({
   charge_type: chargeType,
   trip: null,
@@ -111,6 +117,7 @@ const emptyForm = (chargeType) => ({
   item: "",
   quantity: "",
   unit_cost: "",
+  items: [blankItem()],
   insurance_status: "pending",
   insurance_reference: "",
   // Editable per case: the usual amount from the ticket.
@@ -134,6 +141,15 @@ const formFromCharge = (charge) => ({
   item: charge.item || "",
   quantity: charge.quantity ?? "",
   unit_cost: charge.unit_cost ?? "",
+  items: charge.items?.length
+    ? charge.items.map((it) => ({
+        qty: str(it.qty),
+        material_code: str(it.material_code),
+        description: str(it.description),
+        unit_price: str(it.unit_price),
+        amount: str(it.amount),
+      }))
+    : [blankItem()],
   insurance_status: charge.insurance_status || "pending",
   insurance_reference: charge.insurance_reference || "",
   participation_amount: charge.participation_amount ?? "5000",
@@ -156,7 +172,20 @@ const toPayload = (form) => ({
   trip_id: form.trip?.id,
   incident_date: form.incident_date,
   description: form.description,
-  total_amount: Number(form.total_amount || 0),
+  total_amount:
+    form.charge_type === "shortage" ? itemsTotal(form.items) : Number(form.total_amount || 0),
+  items:
+    form.charge_type === "shortage"
+      ? form.items
+          .filter((it) => it.qty !== "" || it.material_code || it.description || it.amount !== "")
+          .map((it) => ({
+            qty: it.qty === "" ? null : Number(it.qty),
+            material_code: it.material_code || null,
+            description: it.description || null,
+            unit_price: it.unit_price === "" ? null : Number(it.unit_price),
+            amount: it.amount === "" ? null : Number(it.amount),
+          }))
+      : [],
   shipment_no: form.shipment_no || null,
   report_reference: form.report_reference || null,
   report_date: form.report_date || null,
@@ -282,6 +311,71 @@ function TripPicker({ value, onChange }) {
 }
 
 // Add, edit, or (revising = true) change an approved charge.
+// Pick or drop files; the chosen ones are listed with a remove button.
+function FileDrop({ files, onChange }) {
+  const [over, setOver] = useState(false);
+  const add = (list) => {
+    const picked = Array.from(list || []);
+    if (!picked.length) return;
+    const key = (f) => `${f.name}-${f.size}`;
+    const have = new Set(files.map(key));
+    onChange([...files, ...picked.filter((f) => !have.has(key(f)))]);
+  };
+  const size = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+  return (
+    <div className="space-y-2">
+      <label
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          add(e.dataTransfer.files);
+        }}
+        className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-5 text-center transition-colors focus-within:ring-2 focus-within:ring-primary/40 ${
+          over ? "border-primary bg-primary/5" : "border-border hover:border-primary/60 hover:bg-surface-hover/50"
+        }`}
+      >
+        <Upload size={20} className="text-primary" />
+        <span className="text-sm font-medium text-fg">Choose files or drop them here</span>
+        <span className="text-xs text-fg-subtle">Photos, PDF, Word or Excel</span>
+        <input
+          type="file"
+          multiple
+          className="sr-only"
+          onChange={(e) => {
+            add(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      {files.length > 0 && (
+        <ul className="divide-y divide-border rounded-xl border border-border">
+          {files.map((f, i) => (
+            <li key={`${f.name}-${f.size}`} className="flex items-center gap-2 px-3 py-2 text-sm">
+              <FileText size={15} className="shrink-0 text-fg-subtle" />
+              <span className="min-w-0 flex-1 truncate text-fg">{f.name}</span>
+              <span className="shrink-0 text-xs text-fg-subtle">{size(f.size)}</span>
+              <button
+                type="button"
+                onClick={() => onChange(files.filter((_, j) => j !== i))}
+                aria-label={`Remove ${f.name}`}
+                className="rounded-md p-1 text-fg-subtle hover:bg-danger/10 hover:text-danger"
+              >
+                <X size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) {
   const [form, setForm] = useState(initial);
   const [files, setFiles] = useState([]);
@@ -306,16 +400,24 @@ function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) 
     form.allocations.reduce((sum, a) => sum + Number(a.amount || 0), 0),
   );
 
-  const setQuantityOrCost = (field, value) =>
+  // Shortage lines: amount = qty x unit price (still editable); the
+  // shortage total is the sum of the lines.
+  const setItems = (update) =>
     setForm((prev) => {
-      const next = { ...prev, [field]: value };
-      if (next.quantity !== "" && next.unit_cost !== "") {
-        next.total_amount = String(
-          round2(Number(next.quantity) * Number(next.unit_cost)),
-        );
-      }
-      return next;
+      const items = update(prev.items);
+      return { ...prev, items, total_amount: String(itemsTotal(items)) };
     });
+  const setItem = (index, field, value) =>
+    setItems((items) =>
+      items.map((it, i) => {
+        if (i !== index) return it;
+        const next = { ...it, [field]: value };
+        if ((field === "qty" || field === "unit_price") && next.qty !== "" && next.unit_price !== "") {
+          next.amount = String(round2(Number(next.qty) * Number(next.unit_price)));
+        }
+        return next;
+      }),
+    );
 
   const pickTrip = (trip) => {
     setForm((prev) => ({
@@ -382,7 +484,7 @@ function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) 
     if (!form.trip) return toast.error("Choose the trip.");
     if (!form.incident_date) return toast.error("Enter the date.");
     if (Number(form.total_amount || 0) <= 0) {
-      return toast.error(isShortage ? "Enter the shortage amount." : "Enter the total damage.");
+      return toast.error(isShortage ? "Enter the items short with their amounts." : "Enter the total damage.");
     }
     if (revising && !reason.trim()) return toast.error("Give a reason for the revision.");
     setSaving(true);
@@ -420,7 +522,7 @@ function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) 
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4">
       <form
         onSubmit={submit}
-        className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-3xl border border-border bg-surface p-5 shadow-lg sm:rounded-3xl"
+        className={`max-h-[92vh] w-full ${isShortage ? "max-w-3xl" : "max-w-2xl"} space-y-4 overflow-y-auto rounded-t-3xl border border-border bg-surface p-5 shadow-lg sm:rounded-3xl`}
       >
         <h3 className="text-lg font-bold text-fg">{title}</h3>
 
@@ -456,7 +558,7 @@ function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) 
         {isShortage ? (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Report reference">
+              <Field label="MSI No.">
                 <input
                   className={inputStyles}
                   value={form.report_reference}
@@ -471,44 +573,109 @@ function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) 
                 />
               </Field>
             </div>
-            <Field label="Item">
-              <input
-                className={inputStyles}
-                value={form.item}
-                onChange={(e) => set("item", e.target.value)}
-              />
-            </Field>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Field label="Cases short">
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className={inputStyles}
-                  value={form.quantity}
-                  onChange={(e) => setQuantityOrCost("quantity", e.target.value)}
-                />
-              </Field>
-              <Field label="Cost per case (₱)">
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  className={inputStyles}
-                  value={form.unit_cost}
-                  onChange={(e) => setQuantityOrCost("unit_cost", e.target.value)}
-                />
-              </Field>
-              <Field label="Shortage amount (₱)">
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  className={inputStyles}
-                  value={form.total_amount}
-                  onChange={(e) => set("total_amount", e.target.value)}
-                />
-              </Field>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-fg-muted">Items short</span>
+                <button
+                  type="button"
+                  onClick={() => setItems((items) => [...items, blankItem()])}
+                  className="rounded-lg border border-primary/50 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10"
+                >
+                  + Add new item
+                </button>
+              </div>
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full min-w-[620px] text-sm">
+                  <thead className="bg-surface-hover/70 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+                    <tr>
+                      <th className="w-20 px-2 py-2 text-left">Qty</th>
+                      <th className="w-28 px-2 py-2 text-left">Material code</th>
+                      <th className="px-2 py-2 text-left">Item description</th>
+                      <th className="w-28 px-2 py-2 text-right">Unit price</th>
+                      <th className="w-28 px-2 py-2 text-right">Amount</th>
+                      <th className="w-8" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {form.items.map((it, i) => (
+                      <tr key={i} className="border-t border-border">
+                        <td className="px-1.5 py-1.5">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            aria-label={`Item ${i + 1} quantity`}
+                            className={`${inputStyles} text-right`}
+                            value={it.qty}
+                            onChange={(e) => setItem(i, "qty", e.target.value)}
+                          />
+                        </td>
+                        <td className="px-1.5 py-1.5">
+                          <input
+                            aria-label={`Item ${i + 1} material code`}
+                            className={inputStyles}
+                            value={it.material_code}
+                            onChange={(e) => setItem(i, "material_code", e.target.value)}
+                          />
+                        </td>
+                        <td className="px-1.5 py-1.5">
+                          <input
+                            aria-label={`Item ${i + 1} description`}
+                            className={inputStyles}
+                            value={it.description}
+                            onChange={(e) => setItem(i, "description", e.target.value)}
+                          />
+                        </td>
+                        <td className="px-1.5 py-1.5">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            aria-label={`Item ${i + 1} unit price`}
+                            className={`${inputStyles} text-right`}
+                            value={it.unit_price}
+                            onChange={(e) => setItem(i, "unit_price", e.target.value)}
+                          />
+                        </td>
+                        <td className="px-1.5 py-1.5">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            aria-label={`Item ${i + 1} amount`}
+                            className={`${inputStyles} text-right`}
+                            value={it.amount}
+                            onChange={(e) => setItem(i, "amount", e.target.value)}
+                          />
+                        </td>
+                        <td className="px-1 py-1.5 text-center">
+                          {form.items.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setItems((items) => items.filter((_, j) => j !== i))}
+                              aria-label={`Remove item ${i + 1}`}
+                              className="rounded-md px-1.5 py-1 text-fg-subtle hover:bg-danger/10 hover:text-danger"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t border-border bg-surface-hover/40">
+                      <td colSpan={4} className="px-2 py-2 text-right text-xs font-semibold text-fg-muted">
+                        Total value of all items
+                      </td>
+                      <td className="px-2 py-2 text-right font-bold tabular-nums text-fg">
+                        {peso(itemsTotal(form.items))}
+                      </td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
             </div>
           </>
         ) : (
@@ -708,12 +875,7 @@ function ChargeForm({ initial, charge, revising, employees, onClose, onSaved }) 
         </div>
 
         <Field label="Attach files" hint="The report, photos, or the insurer's letter">
-          <input
-            type="file"
-            multiple
-            className="block w-full text-sm text-fg"
-            onChange={(e) => setFiles(Array.from(e.target.files || []))}
-          />
+          <FileDrop files={files} onChange={setFiles} />
         </Field>
 
         {revising && (
@@ -836,16 +998,44 @@ function ChargeDetails({
           {isShortage ? (
             <>
               <SummaryRow label="Shipment no." value={charge.shipment_no || "--"} />
-              <SummaryRow label="Report" value={charge.report_reference || "--"} />
+              <SummaryRow label="MSI No." value={charge.report_reference || "--"} />
               <SummaryRow label="Date reported" value={charge.report_date || "--"} />
-              <SummaryRow
-                label="Item"
-                value={
-                  [charge.quantity != null && `${charge.quantity} case(s)`, charge.item]
-                    .filter(Boolean)
-                    .join(" · ") || "--"
-                }
-              />
+              {charge.items?.length > 0 ? (
+                <div className="overflow-x-auto pt-2">
+                  <table className="w-full text-xs">
+                    <thead className="text-fg-subtle">
+                      <tr>
+                        <th className="py-1 pr-2 text-right font-semibold">Qty</th>
+                        <th className="py-1 pr-2 text-left font-semibold">Material code</th>
+                        <th className="py-1 pr-2 text-left font-semibold">Item description</th>
+                        <th className="py-1 pr-2 text-right font-semibold">Unit price</th>
+                        <th className="py-1 text-right font-semibold">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {charge.items.map((it, i) => (
+                        <tr key={i} className="border-t border-border text-fg">
+                          <td className="py-1 pr-2 text-right tabular-nums">{it.qty ?? "--"}</td>
+                          <td className="py-1 pr-2">{it.material_code || "--"}</td>
+                          <td className="py-1 pr-2">{it.description || "--"}</td>
+                          <td className="py-1 pr-2 text-right tabular-nums">
+                            {it.unit_price != null ? peso(it.unit_price) : "--"}
+                          </td>
+                          <td className="py-1 text-right tabular-nums">{peso(it.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t border-border font-semibold text-fg">
+                        <td colSpan={4} className="py-1 pr-2 text-right">Total value</td>
+                        <td className="py-1 text-right tabular-nums">{peso(charge.total_amount)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              ) : (
+                <SummaryRow label="Item" value="--" />
+              )}
             </>
           ) : (
             <>

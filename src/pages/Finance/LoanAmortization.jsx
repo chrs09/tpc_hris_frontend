@@ -441,12 +441,16 @@ export default function LoanAmortization() {
           >
             <div className="border-b border-border px-5 py-4">
               <h2 className="text-lg font-semibold text-fg">{form.id ? "Edit loan" : "Add loan"}</h2>
-              {!isSuperAdmin && (
+              {form.id && form.approved ? (
                 <p className="mt-0.5 text-xs text-fg-subtle">
-                  {form.id && form.approved
-                    ? "Your change goes to your head on the Org Chart for approval. The loan keeps its current values until then."
-                    : "Goes to your head on the Org Chart for approval. Payroll deducts it once approved."}
+                  Saves right away. The change is recorded in the loan&apos;s History.
                 </p>
+              ) : (
+                !isSuperAdmin && (
+                  <p className="mt-0.5 text-xs text-fg-subtle">
+                    Goes to your head on the Org Chart for approval. Payroll deducts it once approved.
+                  </p>
+                )
               )}
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
@@ -601,7 +605,7 @@ export default function LoanAmortization() {
               >
                 {saving
                   ? "Saving..."
-                  : isSuperAdmin
+                  : isSuperAdmin || (form.id && form.approved)
                     ? form.id
                       ? "Save changes"
                       : "Add loan"

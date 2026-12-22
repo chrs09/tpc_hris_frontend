@@ -63,6 +63,12 @@ export const MODULE_GROUPS = [
         label: "Government Contributions",
         path: "/dashboard/government-contributions",
       },
+      {
+        // SSS / Pag-IBIG loans: amount, monthly amortization, terms.
+        key: "loan_amortization",
+        label: "Loan Amortization",
+        path: "/dashboard/finance/loans",
+      },
       // Confidential data, not pages (backend app/services/confidential.py).
       // Everyone always sees their own. Pay (rates, salaries) is
       // superadmin-only, so it has no tick.
@@ -337,12 +343,6 @@ export const MODULE_GROUPS = [
         key: "bank_master",
         label: "Bank Master",
         path: "/dashboard/finance/banks",
-      },
-      {
-        // SSS / Pag-IBIG loans: amount, monthly amortization, terms.
-        key: "loan_amortization",
-        label: "Loan Amortization",
-        path: "/dashboard/finance/loans",
       },
       {
         // Approves cash advance adjustments / reversals (anyone with Cash
