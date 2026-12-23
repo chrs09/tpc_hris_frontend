@@ -109,7 +109,7 @@ export default function EmployeeForm({
       : bankNames;
 
   // Blank = no fixed work hours (drivers / helpers paid per trip), shown
-  // with its name from the Work Schedules page (e.g. "Per Trip").
+  // as "-".
   const scheduleOptions = [
     { value: "", label: noScheduleLabel },
     ...(scheduleTemplates?.map((schedule) => ({

@@ -89,7 +89,7 @@ async function exportExcel(data, ym, rows) {
   });
   rows.forEach((r) =>
     ws.addRow([
-      r.name, r.kind, r.department || "", r.schedule || "Per Trip", r.trips, r.eligible, r.trip_days,
+      r.name, r.kind, r.department || "", r.schedule || "-", r.trips, r.eligible, r.trip_days,
       r.standby, r.absent, r.unaccounted, r.leave, r.hold, r.utilization ?? "", r.productivity ?? "",
     ]),
   );
@@ -261,7 +261,7 @@ export default function DriverUtilizationPage() {
                   <td className="px-4 py-3 font-medium text-fg">{r.name}</td>
                   <td className="px-4 py-3 text-fg-muted">{r.kind}</td>
                   <td className="px-4 py-3 text-fg-muted">{r.department || "—"}</td>
-                  <td className="px-4 py-3 text-fg-muted">{r.schedule || "Per Trip"}</td>
+                  <td className="px-4 py-3 text-fg-muted">{r.schedule || "-"}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{r.trips}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{r.eligible}</td>
                   <td
