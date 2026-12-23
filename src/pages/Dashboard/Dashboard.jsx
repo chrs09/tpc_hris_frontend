@@ -53,6 +53,7 @@ import IncentiveReportsPage from "../Payroll/IncentiveReportsPage";
 import ContributionTablesPage from "../Payroll/ContributionTablesPage";
 import HolidaysPage from "../Holiday/HolidaysPage";
 import MinimumWagePage from "../Admin/MinimumWagePage";
+import DriverUtilizationPage from "../Admin/DriverUtilizationPage";
 import ErrorLogsPage from "../Admin/ErrorLogsPage";
 import SystemLogsPage from "../Admin/SystemLogsPage";
 import ConfidentialViewsPage from "../Admin/ConfidentialViewsPage";
@@ -205,6 +206,7 @@ const Dashboard = () => {
           />
           <Route path="holidays" element={<HolidaysPage />} />
           <Route path="minimum-wage" element={<MinimumWagePage />} />
+          <Route path="driver-utilization" element={<DriverUtilizationPage />} />
           <Route path="error-logs" element={<ErrorLogsPage />} />
           <Route path="system-logs" element={<SystemLogsPage />} />
           <Route path="confidential-views" element={<ConfidentialViewsPage />} />

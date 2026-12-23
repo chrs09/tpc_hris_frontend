@@ -97,6 +97,13 @@ export function getNavGroups(role) {
           roles: ["superadmin", "admin"],
           moduleKey: "hris.loan_amortization",
         },
+        {
+          // Trip days / eligible working days per driver and helper, by month.
+          label: "Driver Utilization",
+          path: "/dashboard/driver-utilization",
+          roles: ["superadmin"],
+          moduleKey: "hris.driver_utilization",
+        },
       ],
     },
     {

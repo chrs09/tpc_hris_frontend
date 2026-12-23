@@ -69,6 +69,12 @@ export const MODULE_GROUPS = [
         label: "Loan Amortization",
         path: "/dashboard/finance/loans",
       },
+      {
+        // Trip days / eligible working days per driver and helper, by month.
+        key: "driver_utilization",
+        label: "Driver Utilization",
+        path: "/dashboard/driver-utilization",
+      },
       // Confidential data, not pages (backend app/services/confidential.py).
       // Everyone always sees their own. Pay (rates, salaries) is
       // superadmin-only, so it has no tick.

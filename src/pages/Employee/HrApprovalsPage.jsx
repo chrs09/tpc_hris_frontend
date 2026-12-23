@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { Hourglass, UserPlus, History, ShieldAlert } from "lucide-react";
+import { Hourglass, UserPlus, History, ShieldAlert, X } from "lucide-react";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import DateInput from "../../components/ui/datePicker/DateInput";
+import StatusPill from "../../components/ui/statusPill/StatusPill";
+import { TABLE_HEAD, TABLE_ROW, TABLE_WRAP } from "../../components/ui/table/tableStyles";
 import { alertDialog, confirmDialog, promptDialog } from "../../components/ui/dialog/dialogService";
 import { employeeRoleConvert } from "../../constants/employeeRole";
 import { getScheduleTemplates } from "../../api/scheduleTemplates";
@@ -51,6 +53,39 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString("en-PH", { timeZone: "
 const input =
   "mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 const label = "block text-xs font-medium text-fg-muted";
+
+const isChanged = (field, before, after) => String(before?.[field] ?? "") !== String(after?.[field] ?? "");
+
+// "Position: Expense clerk -> Expense clerk test" for the fields that
+// actually change; unchanged requested fields are left out of the list row.
+function changeSummary(item, schedules) {
+  const before = item.before || {};
+  const after = item.after || {};
+  const scheduleName = (id) => (id ? schedules.find((s) => s.id === Number(id))?.name || `#${id}` : "None");
+  const show = (field, value) =>
+    MONEY.includes(field) ? peso(value) : field === "schedule_template_id" ? scheduleName(value) : value || "--";
+  return Object.keys(FIELD_LABELS)
+    .filter((f) => item.requested.includes(f) && isChanged(f, before, after))
+    .map((f) => ({ field: f, label: FIELD_LABELS[f], from: show(f, before[f]), to: show(f, after[f]) }));
+}
+
+function Modal({ onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" className="relative my-8 w-full max-w-3xl rounded-2xl border border-border bg-surface p-5 shadow-xl">
+        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded-lg p-1.5 text-fg-muted hover:bg-surface-hover hover:text-fg">
+          <X size={18} />
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 function RateFields({ payrollType, rates, setRates, idPrefix }) {
   const monthly = payrollType === "Monthly";
@@ -169,8 +204,8 @@ function NewHireCard({ item, schedules, onDone }) {
   };
 
   return (
-    <li className="rounded-2xl border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <div>
+      <div className="flex flex-wrap items-start justify-between gap-2 pr-8">
         <div>
           <p className="text-base font-semibold text-fg">{item.name}</p>
           <p className="text-xs text-fg-subtle">
@@ -248,7 +283,7 @@ function NewHireCard({ item, schedules, onDone }) {
       ) : (
         <p className="mt-3 text-sm text-fg-subtle">Waiting for a superadmin.</p>
       )}
-    </li>
+    </div>
   );
 }
 
@@ -304,8 +339,8 @@ function JobChangeCard({ item, schedules, onDone }) {
   };
 
   return (
-    <li className="rounded-2xl border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <div>
+      <div className="flex flex-wrap items-start justify-between gap-2 pr-8">
         <div>
           <Link to={`/dashboard/employees?q=${encodeURIComponent(item.name)}`} className="text-base font-semibold text-fg hover:text-primary">
             {item.name}
@@ -339,7 +374,9 @@ function JobChangeCard({ item, schedules, onDone }) {
               <tr key={f} className="border-t border-border">
                 <td className="py-1.5 pr-3 text-fg-muted">{FIELD_LABELS[f]}</td>
                 <td className="py-1.5 pr-3 text-fg-muted">{show(f, before[f])}</td>
-                <td className="py-1.5 font-semibold text-fg">{show(f, after[f])}</td>
+                <td className={`py-1.5 ${isChanged(f, before, after) ? "font-semibold text-primary" : "text-fg-muted"}`}>
+                  {show(f, after[f])}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -373,13 +410,15 @@ function JobChangeCard({ item, schedules, onDone }) {
       ) : (
         <p className="mt-3 text-sm text-fg-subtle">Waiting for a superadmin (Admin department rate).</p>
       )}
-    </li>
+    </div>
   );
 }
 
 export default function HrApprovalsPage() {
   const [data, setData] = useState(null);
   const [schedules, setSchedules] = useState([]);
+  const [open, setOpen] = useState(null); // { kind: "hire" | "change", item }
+  const [showAllRecent, setShowAllRecent] = useState(false);
 
   const load = () =>
     getHrApprovals()
@@ -396,7 +435,28 @@ export default function HrApprovalsPage() {
       .catch(() => setSchedules([]));
   }, []);
 
+  const close = () => setOpen(null);
+  const done = () => {
+    setOpen(null);
+    load();
+  };
+
   const empty = (text) => <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-fg-subtle">{text}</p>;
+  const th = "px-4 py-3 text-left";
+  const td = "px-4 py-3 align-top";
+  const reviewBtn = (onClick, canDecide) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold ${
+        canDecide ? "bg-primary text-white hover:opacity-90" : "border border-border text-fg-muted hover:bg-surface-hover"
+      }`}
+    >
+      {canDecide ? "Review" : "View"}
+    </button>
+  );
+  const recent = data?.recent || [];
+  const recentShown = showAllRecent ? recent : recent.slice(0, 10);
 
   return (
     <div className="space-y-6">
@@ -404,8 +464,8 @@ export default function HrApprovalsPage() {
       <div>
         <h1 className="text-xl font-semibold text-fg">HR Approvals</h1>
         <p className="mt-1 max-w-3xl text-sm text-fg-subtle">
-          New hires sent from Applicants and Work History changes wait here. Fill the rate, then convert or approve.
-          Admin department rates are filled by a superadmin.
+          New hires sent from Applicants and Work History changes wait here. Click Review to fill the rate, then convert or
+          approve. Admin department rates are filled by a superadmin.
         </p>
       </div>
 
@@ -422,11 +482,49 @@ export default function HrApprovalsPage() {
             {data.new_hires.length === 0 ? (
               empty("No new hires waiting. HR sends them from Applicants → Send for approval.")
             ) : (
-              <ul className="space-y-3">
-                {data.new_hires.map((item) => (
-                  <NewHireCard key={item.id} item={item} schedules={schedules} onDone={load} />
-                ))}
-              </ul>
+              <div className={TABLE_WRAP}>
+                <table className="w-full text-sm">
+                  <thead className={TABLE_HEAD}>
+                    <tr>
+                      <th className={th}>Name</th>
+                      <th className={th}>Department / position</th>
+                      <th className={th}>Starts</th>
+                      <th className={th}>Sent by</th>
+                      <th className={th}>Note</th>
+                      <th className={`${th} text-right`}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.new_hires.map((item) => (
+                      <tr key={item.id} className={TABLE_ROW}>
+                        <td className={`${td} font-medium text-fg`}>
+                          {item.name}
+                          {item.needs_superadmin && (
+                            <div className="mt-1">
+                              <StatusPill tone="neutral">
+                                <ShieldAlert size={12} /> Superadmin converts
+                              </StatusPill>
+                            </div>
+                          )}
+                        </td>
+                        <td className={`${td} text-fg-muted`}>
+                          {item.department || "--"}
+                          <div className="text-xs text-fg-subtle">{item.position || item.position_applied || "--"}</div>
+                        </td>
+                        <td className={`${td} whitespace-nowrap text-fg-muted`}>{day(item.start_date)}</td>
+                        <td className={`${td} text-fg-muted`}>
+                          {item.requested_by || "--"}
+                          <div className="whitespace-nowrap text-xs text-fg-subtle">{when(item.requested_at)}</div>
+                        </td>
+                        <td className={`${td} max-w-xs text-fg-muted`}>
+                          <span className="line-clamp-2">{item.note || "--"}</span>
+                        </td>
+                        <td className={`${td} text-right`}>{reviewBtn(() => setOpen({ kind: "hire", item }), item.can_decide)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 
@@ -437,39 +535,124 @@ export default function HrApprovalsPage() {
             {data.job_changes.length === 0 ? (
               empty("No Work History changes waiting.")
             ) : (
-              <ul className="space-y-3">
-                {data.job_changes.map((item) => (
-                  <JobChangeCard key={item.id} item={item} schedules={schedules} onDone={load} />
-                ))}
-              </ul>
+              <div className={TABLE_WRAP}>
+                <table className="w-full text-sm">
+                  <thead className={TABLE_HEAD}>
+                    <tr>
+                      <th className={th}>Employee</th>
+                      <th className={th}>From</th>
+                      <th className={th}>What changes</th>
+                      <th className={th}>Sent by</th>
+                      <th className={th}>Needs</th>
+                      <th className={`${th} text-right`}>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.job_changes.map((item) => {
+                      const changes = changeSummary(item, schedules);
+                      return (
+                        <tr key={item.id} className={TABLE_ROW}>
+                          <td className={td}>
+                            <Link to={`/dashboard/employees?q=${encodeURIComponent(item.name)}`} className="font-medium text-fg hover:text-primary">
+                              {item.name}
+                            </Link>
+                            {item.reason && <div className="line-clamp-1 max-w-[14rem] text-xs italic text-fg-subtle">“{item.reason}”</div>}
+                          </td>
+                          <td className={`${td} whitespace-nowrap text-fg-muted`}>{day(item.effective_date)}</td>
+                          <td className={td}>
+                            {changes.length === 0 ? (
+                              <span className="text-fg-subtle">Rate only</span>
+                            ) : (
+                              <ul className="space-y-0.5">
+                                {changes.map((c) => (
+                                  <li key={c.field} className="text-fg-muted">
+                                    <span className="text-fg-subtle">{c.label}:</span> {c.from} → <span className="font-semibold text-fg">{c.to}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </td>
+                          <td className={`${td} text-fg-muted`}>
+                            {item.requested_by || "--"}
+                            <div className="whitespace-nowrap text-xs text-fg-subtle">{when(item.requested_at)}</div>
+                          </td>
+                          <td className={td}>
+                            <div className="flex flex-col items-start gap-1">
+                              {item.pay_change ? <StatusPill tone="warning">Rate to fill</StatusPill> : <StatusPill tone="neutral">Approval</StatusPill>}
+                              {item.needs_superadmin && (
+                                <StatusPill tone="neutral">
+                                  <ShieldAlert size={12} /> Superadmin
+                                </StatusPill>
+                              )}
+                            </div>
+                          </td>
+                          <td className={`${td} text-right`}>{reviewBtn(() => setOpen({ kind: "change", item }), item.can_decide)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 
-          {data.recent.length > 0 && (
+          {recent.length > 0 && (
             <section className="space-y-3">
               <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
-                <History size={18} /> Recently decided
+                <History size={18} /> Recently decided <span className="text-fg-subtle">({recent.length})</span>
               </h2>
-              <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
-                {data.recent.map((item) => (
-                  <li key={`${item.kind}-${item.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-                    <span className="font-medium text-fg">{item.name}</span>
-                    <span className="text-fg-subtle">{item.kind === "new_hire" ? "New hire" : `Work History from ${day(item.effective_date)}`}</span>
-                    {item.status === "REJECTED" ? (
-                      <Badge tone="danger">Rejected</Badge>
-                    ) : (
-                      <Badge tone="success">{item.kind === "new_hire" ? "Converted" : "Approved"}</Badge>
-                    )}
-                    <span className="text-xs text-fg-subtle">
-                      by {item.decided_by || "--"} {when(item.decided_at)}
-                      {item.decision_note ? ` · ${item.decision_note}` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <div className={TABLE_WRAP}>
+                <table className="w-full text-sm">
+                  <thead className={TABLE_HEAD}>
+                    <tr>
+                      <th className={th}>Name</th>
+                      <th className={th}>Request</th>
+                      <th className={th}>Result</th>
+                      <th className={th}>Decided by</th>
+                      <th className={th}>When</th>
+                      <th className={th}>Note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentShown.map((item) => (
+                      <tr key={`${item.kind}-${item.id}`} className={TABLE_ROW}>
+                        <td className={`${td} font-medium text-fg`}>{item.name}</td>
+                        <td className={`${td} whitespace-nowrap text-fg-muted`}>
+                          {item.kind === "new_hire" ? "New hire" : `Work History from ${day(item.effective_date)}`}
+                        </td>
+                        <td className={td}>
+                          {item.status === "REJECTED" ? (
+                            <StatusPill tone="danger">Rejected</StatusPill>
+                          ) : (
+                            <StatusPill tone="success">{item.kind === "new_hire" ? "Converted" : "Approved"}</StatusPill>
+                          )}
+                        </td>
+                        <td className={`${td} text-fg-muted`}>{item.decided_by || "--"}</td>
+                        <td className={`${td} whitespace-nowrap text-fg-muted`}>{when(item.decided_at)}</td>
+                        <td className={`${td} max-w-xs text-fg-muted`}>{item.decision_note || "--"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {recent.length > 10 && (
+                <button type="button" onClick={() => setShowAllRecent((v) => !v)} className="text-sm font-medium text-primary hover:underline">
+                  {showAllRecent ? "Show fewer" : `Show all ${recent.length}`}
+                </button>
+              )}
             </section>
           )}
         </>
+      )}
+
+      {open && (
+        <Modal onClose={close}>
+          {open.kind === "hire" ? (
+            <NewHireCard key={`h-${open.item.id}`} item={open.item} schedules={schedules} onDone={done} />
+          ) : (
+            <JobChangeCard key={`c-${open.item.id}`} item={open.item} schedules={schedules} onDone={done} />
+          )}
+        </Modal>
       )}
     </div>
   );
