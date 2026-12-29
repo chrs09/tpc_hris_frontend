@@ -11,6 +11,7 @@ import {
   dispatchTrip,
 } from "../../api/tripManagement";
 import { usePageCanEdit } from "../../hooks/usePageCanEdit";
+import useModuleAccess from "../../hooks/useModuleAccess";
 import { getVehicleUnits } from "../../api/adminTripManagement/tripMaintenance";
 import UnitChoice from "./UnitChoice";
 import { unitCheck } from "../../utils/unitReasons";
@@ -60,6 +61,8 @@ export default function StartTripForDriverCard({
   alwaysExpanded = false,
 }) {
   const canEditPage = usePageCanEdit();
+  const { canEditModule } = useModuleAccess();
+  const canSetOneOffRate = canEditModule("trip_management.one_off_rate");
   const [expanded, setExpanded] = useState(alwaysExpanded);
 
   const [drivers, setDrivers] = useState([]);
@@ -431,9 +434,13 @@ export default function StartTripForDriverCard({
 
   // Special trip rate: needed when the location has no rate; a reason
   // whenever one is typed.
-  const specialTyped = isSpecial && (specialDriverRate !== "" || specialHelperRate !== "");
+  // Only a superadmin or someone ticked on the Org Chart types it; others
+  // dispatch the special trip and the rate is set later on the trip.
+  const specialTyped =
+    canSetOneOffRate && isSpecial && (specialDriverRate !== "" || specialHelperRate !== "");
   const specialOk =
     !isSpecial ||
+    !canSetOneOffRate ||
     ((!ratePreview?.no_rate || specialDriverRate !== "") &&
       (!specialTyped || specialRateNote.trim()));
 
@@ -476,7 +483,7 @@ export default function StartTripForDriverCard({
       if (selectedTier) formData.append("customer_tier_id", selectedTier.id);
       formData.append("shipment_no", JSON.stringify(isSpecial ? [] : shipmentNumbers));
       formData.append("is_special", isSpecial ? "true" : "false");
-      if (isSpecial) {
+      if (isSpecial && canSetOneOffRate) {
         formData.append("special_driver_rate", specialDriverRate);
         formData.append("special_helper_rate", specialHelperRate);
         formData.append("special_rate_note", specialRateNote.trim());
@@ -1029,7 +1036,13 @@ export default function StartTripForDriverCard({
                 </div>
               )}
 
-              {isSpecial && !isRouteRide && (
+              {isSpecial && !isRouteRide && !canSetOneOffRate && (
+                <p className="rounded-xl border border-border bg-surface-hover p-3 text-xs text-fg-muted">
+                  The rate for this special trip is set by a superadmin (or someone allowed on the
+                  Org Chart) on the trip after dispatch.
+                </p>
+              )}
+              {isSpecial && !isRouteRide && canSetOneOffRate && (
                 <SpecialRateFields
                   driverRate={specialDriverRate}
                   onDriverRate={setSpecialDriverRate}

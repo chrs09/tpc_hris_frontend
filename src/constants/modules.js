@@ -158,7 +158,11 @@ export const MODULE_GROUPS = [
         label: "Trip Dispatch",
         path: "/dashboard/admin/trip-assignment",
         // Drivers dispatch their own trip before this time each day.
-        children: [{ key: "self_dispatch_time", label: "Driver self-dispatch time (change the cut-off)" }],
+        children: [
+          { key: "self_dispatch_time", label: "Driver self-dispatch time (change the cut-off)" },
+          // Superadmin always; a role never grants it.
+          { key: "one_off_rate", label: "Set one-off rates (special trip / any trip)" },
+        ],
       },
       {
         key: "route_rides",
