@@ -22,6 +22,9 @@ import {
 } from "../../api/tripCharges";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import DateInput from "../../components/ui/datePicker/DateInput";
+import ViewToggle from "../../components/ui/viewToggle/ViewToggle";
+import useViewType from "../../hooks/useViewType";
+import { TABLE_HEAD, TABLE_ROW, TABLE_WRAP } from "../../components/ui/table/tableStyles";
 
 const EDIT_ROLES = ["coordinator_admin", "office_admin"];
 
@@ -1262,6 +1265,8 @@ export default function TripChargesPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
+  // Cards or a compact list (remembered per browser).
+  const [viewType, setViewType] = useViewType("trip_charges_view");
   const [viewingId, setViewingIdState] = useState(null);
   // ?charge=<id> (from the bell) opens that charge.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1345,7 +1350,8 @@ export default function TripChargesPage() {
         )}
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid flex-1 gap-2 sm:grid-cols-3">
         <input
           className={inputStyles}
           placeholder="Search trip, shipment or name"
@@ -1374,6 +1380,8 @@ export default function TripChargesPage() {
           ))}
         </select>
       </div>
+      <ViewToggle viewType={viewType} onChange={setViewType} className="self-center" />
+      </div>
 
       {loading ? (
         <p className="text-sm text-fg-subtle">Loading...</p>
@@ -1381,6 +1389,69 @@ export default function TripChargesPage() {
         <p className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-fg-subtle">
           No charges found.
         </p>
+      ) : viewType === "list" ? (
+        <div className={TABLE_WRAP}>
+          <table className="w-full min-w-[960px] text-left text-sm">
+            <thead className={TABLE_HEAD}>
+              <tr>
+                <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Trip</th>
+                <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3">Shipment / MSI No.</th>
+                <th className="px-4 py-3">Who pays</th>
+                <th className="px-4 py-3 text-right">Total</th>
+                <th className="px-4 py-3 text-right">Charged</th>
+                <th className="px-4 py-3 text-right">Left</th>
+                <th className="px-4 py-3">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((charge) => {
+                const left = charge.allocations.reduce((sum, a) => sum + a.balance, 0);
+                return (
+                  <tr
+                    key={charge.id}
+                    onClick={() => setViewingId(charge.id)}
+                    className={`cursor-pointer align-top ${TABLE_ROW}`}
+                  >
+                    <td className="px-4 py-3 font-semibold text-fg">
+                      {charge.charge_type === "shortage" ? "Shortage" : "Accident"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-medium text-fg">
+                      {charge.trip?.trip_code || `Trip #${charge.trip_id}`}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-fg-muted">{charge.incident_date}</td>
+                    <td className="px-4 py-3 text-fg-muted">
+                      <p>{charge.shipment_no || charge.trip?.shipment_no || "—"}</p>
+                      {charge.report_reference && (
+                        <p className="text-xs text-fg-subtle">MSI {charge.report_reference}</p>
+                      )}
+                    </td>
+                    <td className="max-w-[260px] px-4 py-3 text-fg-muted">
+                      {charge.allocations.map((a) => a.employee_name).join(", ") || "No one assigned"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-fg">
+                      {peso(charge.total_amount)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-fg">
+                      {peso(charge.chargeable_amount)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums font-semibold text-fg">
+                      {peso(left)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLES[charge.display_status]}`}
+                      >
+                        {STATUS_LABELS[charge.display_status]}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {visible.map((charge) => {
