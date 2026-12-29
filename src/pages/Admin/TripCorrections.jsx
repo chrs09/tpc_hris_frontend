@@ -12,11 +12,13 @@ import { canChangeTripDate } from "../../api/adminTripManagement/tripDate";
 import {
   approveTripCorrection,
   cancelTripCorrection,
+  getCorrectionClosing,
   getTripCorrections,
   getTripForCorrection,
   rejectTripCorrection,
   requestTripCorrection,
   searchCorrectableTrips,
+  setCorrectionClosing,
 } from "../../api/tripCorrections";
 import DateInput from "../../components/ui/datePicker/DateInput";
 import ApprovalProgress from "../../components/approvals/ApprovalProgress";
@@ -25,7 +27,9 @@ import ApprovedBy from "../../components/approvals/ApprovedBy";
 // Trip Management -> Correction Requests / Correction History.
 // Coordinators / operations request a change to a finished trip; Finance
 // approves (the trip changes, the old values are kept here) or rejects.
-// Allowed until Finance clears the trip and while its payroll isn't locked.
+// Allowed -- even after Finance clears the trip -- until the EARLIER of the
+// trip's payment date and its month's closing date (month end + N days,
+// set by a superadmin here), while its payroll isn't locked.
 // A trip on the road: helpers only, approved up the Org Chart from the
 // driver's unit (heads with "Trip Helper Change" ticked) instead of Finance.
 
@@ -52,7 +56,79 @@ const TRIP_STATUS = {
   PENDING_APPROVAL: "Delivered",
   PENDING_OFFICE_REVIEW: "Submitted to Office",
   PENDING_FINANCE_REVIEW: "Verified",
+  COMPLETED: "Cleared by Finance",
 };
+
+const longDate = (iso) =>
+  iso
+    ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : "";
+
+// "Correctable until Dec 31, 2026 (payment date)" from the trip's window.
+function WindowLine({ window: w, className = "" }) {
+  if (!w) return null;
+  const month = new Date(`${w.trip_date}T00:00:00`).toLocaleDateString("en-US", { month: "long" });
+  const why = w.basis === "payment" ? "payment date" : `${month} closes`;
+  return (
+    <span className={`block text-xs ${w.open ? "text-fg-subtle" : "font-semibold text-danger"} ${className}`}>
+      {w.open
+        ? `Correctable until ${longDate(w.until)} (${why})`
+        : `Closed on ${longDate(w.until)} (${why}), can't be corrected`}
+      {w.open && w.payment_date && w.basis !== "payment" && ` · paid ${longDate(w.payment_date)}`}
+      {w.open && w.basis === "payment" && ` · ${month} closes ${longDate(w.closing_date)}`}
+    </span>
+  );
+}
+
+// Superadmin: how many days after month end a month closes.
+function ClosingSetting() {
+  const [setting, setSetting] = useState(null);
+  const [draft, setDraft] = useState("");
+  useEffect(() => {
+    getCorrectionClosing()
+      .then((res) => {
+        setSetting(res);
+        setDraft(String(res.close_days));
+      })
+      .catch(() => setSetting(null));
+  }, []);
+  if (!setting) return null;
+  const save = async () => {
+    try {
+      const res = await setCorrectionClosing(Number(draft));
+      setSetting((s) => ({ ...s, close_days: res.close_days }));
+      toast.success(`A month now closes ${res.close_days} day(s) after month end.`);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
+      A month closes
+      {setting.can_edit ? (
+        <>
+          <input
+            type="number"
+            min={0}
+            max={60}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            className="w-14 rounded-lg border border-border bg-background px-2 py-0.5 text-xs text-fg"
+            aria-label="Days after month end"
+          />
+          day(s) after month end
+          {draft !== String(setting.close_days) && draft !== "" && (
+            <button type="button" onClick={save} className="rounded-lg bg-primary px-2 py-0.5 font-semibold text-primary-foreground">
+              Save
+            </button>
+          )}
+        </>
+      ) : (
+        <b className="text-fg">{setting.close_days} day(s) after month end</b>
+      )}
+    </p>
+  );
+}
 
 export default function TripCorrections() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -107,8 +183,10 @@ export default function TripCorrections() {
           </h1>
           <p className="mt-1 text-sm text-fg-subtle">
             Request a change to a finished trip. Finance approves it before the trip changes,
-            and the original values are kept here. Allowed until Finance clears the trip.
+            and the original values are kept here. Allowed, even after Finance clears the trip,
+            until the payment date or the month&apos;s closing, whichever is earlier.
           </p>
+          <ClosingSetting />
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <div className="flex rounded-xl border border-border p-0.5 text-sm">
@@ -437,7 +515,9 @@ function NewCorrectionModal({ onClose, onSaved }) {
                 />
               </Field>
               <p className="text-xs text-fg-subtle">
-                Trips on the road (helpers only) and finished trips not yet cleared by Finance are listed.
+                Trips on the road (helpers only) and finished trips are listed, cleared by Finance too.
+                A finished trip can be corrected until its payment date or its month&apos;s closing,
+                whichever is earlier.
               </p>
               <ul className="divide-y divide-border rounded-xl border border-border">
                 {results.length === 0 ? (
@@ -447,11 +527,17 @@ function NewCorrectionModal({ onClose, onSaved }) {
                 ) : (
                   results.map((t) => (
                     <li key={t.id}>
-                      <button type="button" onClick={() => pick(t)} className="w-full px-3 py-2 text-left text-sm hover:bg-surface-hover">
+                      <button
+                        type="button"
+                        onClick={() => pick(t)}
+                        disabled={t.window && !t.window.open}
+                        className="w-full px-3 py-2 text-left text-sm hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
+                      >
                         <span className="font-medium">{t.trip_code || `#${t.id}`}</span> · {t.ticket_no}
                         <span className="block text-xs text-fg-subtle">
                           {t.driver_name || "-"} · {t.trip_date || "-"} · {TRIP_STATUS[t.status] || t.status}
                         </span>
+                        <WindowLine window={t.window} />
                       </button>
                     </li>
                   ))
@@ -472,6 +558,7 @@ function NewCorrectionModal({ onClose, onSaved }) {
               ) : (
                 <p className="text-xs text-fg-subtle">
                   Change only what&apos;s wrong. The trip stays as it is until Finance approves.
+                  <WindowLine window={loaded.window} className="mt-1" />
                 </p>
               )}
               {!helpersOnly && (
