@@ -1166,6 +1166,16 @@ const PayrollList = () => {
 
                 trip_rate_profile: trip.trip_rate_profile,
 
+                // Vehicle type; a type ticked "Own payslip rows by lane"
+                // (e.g. 10WV) gets payslip rows per lane instead of 1st /
+                // 2nd ... Trip Pay.
+                truck_type: trip.truck_type || null,
+                payslip_by_lane: trip.role !== "route_rider" && trip.payslip_by_lane === true,
+                lane:
+                  trip.origin_name || trip.destination_name
+                    ? `${trip.origin_name || "?"} → ${trip.destination_name || "?"}`
+                    : null,
+
                 // Which rate applied (truck type / lane / effective date);
                 // a 2-helper trip with only 1 helper pays the 1-helper rates.
                 rate_source: (() => {

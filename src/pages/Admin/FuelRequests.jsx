@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import ApprovalProgress from "../../components/approvals/ApprovalProgress";
 import ApprovedBy from "../../components/approvals/ApprovedBy";
-import { promptDialog } from "../../components/ui/dialog/dialogService";
+import { confirmDialog, promptDialog } from "../../components/ui/dialog/dialogService";
 import usePagination from "../../hooks/usePagination";
 import Pagination from "../../components/ui/pagination/Pagination";
 import {
@@ -17,6 +17,7 @@ import {
   getFuelRequests,
   issueFuelCode,
   returnFuelReceipt,
+  overrideFuelReceipt,
 } from "../../api/fuelRequests";
 import { usePageCanEdit } from "../../hooks/usePageCanEdit";
 import SearchInput from "../../components/ui/searchInput/SearchInput";
@@ -411,6 +412,31 @@ export function FuelRequestModal({ requestId, onClose, onChanged }) {
     run(() => declineFuelRequest(req.id, reason.trim()), "Request declined.");
   };
 
+  const isSuperAdmin = localStorage.getItem("role") === "superadmin";
+  const [override, setOverride] = useState(null); // { reason, liters, price }
+  const handleOverride = async () => {
+    if (!override.reason.trim()) {
+      toast.error("A reason is required.");
+      return;
+    }
+    if (
+      !(await confirmDialog(
+        `Close ${req.driver_name || "this driver"}'s fuel request without their receipt? They can request fuel again right away.`,
+      ))
+    )
+      return;
+    await run(
+      () =>
+        overrideFuelReceipt(req.id, {
+          reason: override.reason.trim(),
+          actualLiters: override.liters,
+          actualPrice: override.price,
+        }),
+      "Receipt overridden. The driver can request again.",
+    );
+    setOverride(null);
+  };
+
   const handleReturn = async () => {
     const reason = await promptDialog(
       "Send the receipt back? The driver will upload a new one. Reason (required):",
@@ -729,6 +755,98 @@ export function FuelRequestModal({ requestId, onClose, onChanged }) {
                   </div>
                 )}
               </section>
+            )}
+
+            {isSuperAdmin && ["issued", "returned"].includes(req.status) && (
+              <section className="space-y-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
+                <div>
+                  <h3 className="font-semibold">Driver can&apos;t upload the receipt?</h3>
+                  <p className="text-xs text-fg-muted">
+                    Close this request without the photo so the driver can request fuel again. Your
+                    name, the time and the reason are saved on the request.
+                  </p>
+                </div>
+                {override ? (
+                  <>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-fg-muted">Reason (required)</span>
+                      <textarea
+                        rows={2}
+                        value={override.reason}
+                        onChange={(e) => setOverride({ ...override, reason: e.target.value })}
+                        placeholder="e.g. Phone broke; receipt checked with the station"
+                        className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg"
+                      />
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-fg-muted">Actual liters</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={override.liters}
+                          onChange={(e) => setOverride({ ...override, liters: e.target.value })}
+                          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-fg-muted">Actual price (₱, optional)</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={override.price}
+                          onChange={(e) => setOverride({ ...override, price: e.target.value })}
+                          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setOverride(null)}
+                        className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-surface-hover disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleOverride}
+                        className="flex-1 rounded-xl bg-warning py-2.5 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50"
+                      >
+                        {busy ? "Saving..." : "Override receipt and close"}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOverride({ reason: "", liters: req.liters != null ? String(req.liters) : "", price: "" })
+                    }
+                    className="rounded-xl border border-warning/50 px-4 py-2 text-sm font-semibold hover:bg-warning/20"
+                  >
+                    Override receipt
+                  </button>
+                )}
+              </section>
+            )}
+
+            {req.receipt_overridden && (
+              <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+                <span className="font-semibold">Receipt overridden by {req.receipt_override_by || "a superadmin"}: </span>
+                {req.receipt_override_reason || "-"}
+                <span className="block text-xs text-fg-subtle">
+                  {req.receipt_override_at} · no receipt photo from the driver
+                  {req.actual_liters != null ? ` · ${req.actual_liters} L` : ""}
+                  {req.actual_price != null ? ` · ₱${Number(req.actual_price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""}
+                </span>
+              </p>
             )}
 
             {req.note && (

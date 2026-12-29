@@ -47,6 +47,17 @@ export const completeFuelRequest = async (id) => {
   return res.data;
 };
 
+// Superadmin: the driver failed to upload the receipt -- close the request
+// without it so they can request again (liters / price optional).
+export const overrideFuelReceipt = async (id, { reason, actualLiters, actualPrice }) => {
+  const res = await api.post(`/fuel-requests/${id}/override-receipt`, {
+    reason,
+    actual_liters: actualLiters === "" || actualLiters == null ? null : Number(actualLiters),
+    actual_price: actualPrice === "" || actualPrice == null ? null : Number(actualPrice),
+  });
+  return res.data;
+};
+
 export const returnFuelReceipt = async (id, reason) => {
   const res = await api.post(`/fuel-requests/${id}/return`, { reason });
   return res.data;

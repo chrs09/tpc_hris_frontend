@@ -476,7 +476,7 @@ export default function TripMaintenance() {
   const [driverUnit, setDriverUnit] = useState(null);
 
   const [truckTypes, setTruckTypes] = useState([]);
-  const [truckTypeForm, setTruckTypeForm] = useState({ name: "", size: "" });
+  const [truckTypeForm, setTruckTypeForm] = useState({ name: "", size: "", payslip_by_lane: false });
   const [editingTruckType, setEditingTruckType] = useState(null);
 
   const [viewType, setViewType] = useState(() => {
@@ -646,7 +646,7 @@ export default function TripMaintenance() {
       await createTruckType(truckTypeForm);
       toast.success("Vehicle type added");
       await loadTruckTypes();
-      setTruckTypeForm({ name: "", size: "" });
+      setTruckTypeForm({ name: "", size: "", payslip_by_lane: false });
     } catch (error) {
       toast.error(
         error?.response?.data?.detail || "Failed to add vehicle type.",
@@ -664,7 +664,7 @@ export default function TripMaintenance() {
       toast.success("Vehicle type updated");
       await loadTruckTypes();
       setEditingTruckType(null);
-      setTruckTypeForm({ name: "", size: "" });
+      setTruckTypeForm({ name: "", size: "", payslip_by_lane: false });
     } catch (error) {
       toast.error(
         error?.response?.data?.detail || "Failed to update vehicle type.",
@@ -677,12 +677,13 @@ export default function TripMaintenance() {
     setTruckTypeForm({
       name: truckType.name || "",
       size: truckType.size || "",
+      payslip_by_lane: Boolean(truckType.payslip_by_lane),
     });
   };
 
   const cancelEditTruckType = () => {
     setEditingTruckType(null);
-    setTruckTypeForm({ name: "", size: "" });
+    setTruckTypeForm({ name: "", size: "", payslip_by_lane: false });
   };
 
   const handleDeleteTruckType = async (truckType) => {
@@ -1357,6 +1358,26 @@ export default function TripMaintenance() {
                 />
               </div>
 
+              <label className="flex items-start gap-2 text-sm text-fg">
+                <input
+                  type="checkbox"
+                  checked={Boolean(truckTypeForm.payslip_by_lane)}
+                  onChange={(e) =>
+                    setTruckTypeForm({
+                      ...truckTypeForm,
+                      payslip_by_lane: e.target.checked,
+                    })
+                  }
+                  className="mt-0.5 h-4 w-4"
+                />
+                <span>
+                  Own payslip rows by lane
+                  <span className="block text-xs text-fg-subtle">
+                    Trips on this type show on the payslip as "Lane (count) = amount", not in 1st / 2nd Trip Pay. E.g. 10-Wheeler Wingvan.
+                  </span>
+                </span>
+              </label>
+
               <div className="flex gap-2 pt-1">
                 {canEditVehicleTypes && (
                   <button
@@ -1401,13 +1422,14 @@ export default function TripMaintenance() {
                 <tr>
                   <th className="px-4 py-3 text-left font-medium">Name</th>
                   <th className="px-4 py-3 text-left font-medium">Size</th>
+                  <th className="px-4 py-3 text-left font-medium">Payslip</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {filteredTruckTypes.length === 0 ? (
                   <tr>
-                    <td colSpan="3" className="text-center py-6 text-fg-subtle">
+                    <td colSpan="4" className="text-center py-6 text-fg-subtle">
                       No vehicle types yet
                     </td>
                   </tr>
@@ -1421,6 +1443,9 @@ export default function TripMaintenance() {
                         {truckType.name}
                       </td>
                       <td className="px-4 py-3">{truckType.size || "-"}</td>
+                      <td className="px-4 py-3 text-fg-muted">
+                        {truckType.payslip_by_lane ? "Rows by lane" : "-"}
+                      </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-2">
                           {canEditVehicleTypes && (

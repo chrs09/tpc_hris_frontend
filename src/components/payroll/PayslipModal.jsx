@@ -477,8 +477,21 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
       Number(t.baseRate ?? t.rate ?? 0) -
       Number(t.rateParts?.allowance || 0) -
       Number(t.rateParts?.other || 0);
+    // Trips on a vehicle type ticked "Own payslip rows by lane" (e.g. 10WV)
+    // get a row per lane -- "Plant → DC (10WV) (2 trips)" -- and are left
+    // out of the 1st / 2nd ... Trip Pay rows.
+    const byLane = (t) => t.payslip_by_lane === true;
+    const laneLines = Object.values(
+      trips.filter(byLane).reduce((acc, t) => {
+        const label = `${t.lane || t.trip_rate_profile || "Trip"}${t.truck_type ? ` (${t.truck_type})` : ""}`;
+        acc[label] = acc[label] || { label, count: 0, amount: 0 };
+        acc[label].count += 1;
+        acc[label].amount += tripBase(t);
+        return acc;
+      }, {}),
+    ).sort((a, b) => a.label.localeCompare(b.label));
     const tripLines = [1, 2, 3, 4].map((n) => {
-      const list = trips.filter((t) => slot(t) === n);
+      const list = trips.filter((t) => !byLane(t) && slot(t) === n);
       const amount = list.reduce((s, t) => s + tripBase(t), 0);
       return {
         label: `${["1st", "2nd", "3rd", "4th"][n - 1]}${n === 4 ? "+" : ""} Trip Pay`,
@@ -567,6 +580,14 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
                 key={l.label}
                 label={l.label}
                 sub={l.count ? `(${l.count} trip${l.count === 1 ? "" : "s"})` : null}
+                value={peso(l.amount)}
+              />
+            ))}
+            {laneLines.map((l) => (
+              <SheetRow
+                key={`lane-${l.label}`}
+                label={l.label}
+                sub={`(${l.count} trip${l.count === 1 ? "" : "s"})`}
                 value={peso(l.amount)}
               />
             ))}
