@@ -480,7 +480,10 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
     // Trips on a vehicle type ticked "Own payslip rows by lane" (e.g. 10WV)
     // get a row per lane -- "Plant → DC (10WV) (2 trips)" -- and are left
     // out of the 1st / 2nd ... Trip Pay rows.
-    const byLane = (t) => t.payslip_by_lane === true;
+    // Wingvan drivers / helpers (department or payroll group "Wingvan..."):
+    // every trip by lane, no 1st / 2nd ... Trip Pay rows at all.
+    const laneOnly = /wingvan/i.test(`${employee.department || ""} ${employee.payroll_group || ""}`);
+    const byLane = (t) => laneOnly || t.payslip_by_lane === true;
     const laneLines = Object.values(
       trips.filter(byLane).reduce((acc, t) => {
         const label = `${t.lane || t.trip_rate_profile || "Trip"}${t.truck_type ? ` (${t.truck_type})` : ""}`;
@@ -575,7 +578,7 @@ const PayrollSlip = ({ payroll, activePeriod, index }) => {
           {/* EARNINGS */}
           <section>
             <div className="bg-[#548235] px-1 py-[2px] font-bold text-white">EARNINGS</div>
-            {tripLines.map((l) => (
+            {!laneOnly && tripLines.map((l) => (
               <SheetRow
                 key={l.label}
                 label={l.label}
