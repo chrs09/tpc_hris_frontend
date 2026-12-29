@@ -50,3 +50,9 @@ export const rejectLeaveRequest = async (leaveId, remarks) => {
   const res = await api.post(`/leave/${leaveId}/reject`, { remarks });
   return res.data;
 };
+// Org Chart heads: every leave (any status) of the people under them,
+// read-only -- what each person already filed (GET /leave/my-team).
+export const getMyTeamLeave = async () => {
+  const res = await api.get("/leave/my-team");
+  return res.data;
+};

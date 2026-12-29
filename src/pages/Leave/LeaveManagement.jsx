@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import {
   getAllLeaveRequests,
   getLeaveForMyApproval,
+  getMyTeamLeave,
   approveLeaveRequest,
   rejectLeaveRequest,
 } from "../../api/leave";
@@ -19,6 +20,7 @@ import SearchInput from "../../components/ui/searchInput/SearchInput";
 import { matchesSearch } from "../../utils/search";
 import useApprovalScope from "../../hooks/useApprovalScope";
 import ApprovalScopeToggle from "../../components/approvals/ApprovalScopeToggle";
+import LeaveTeamView from "../../components/leave/LeaveTeamView";
 
 const STATUS_STYLES = {
   pending: "bg-warning/15 text-warning",
@@ -39,6 +41,12 @@ export default function LeaveManagement({ embedded = false }) {
   const { scoped: leaves, scopeProps } = useApprovalScope(allLeaves, statusFilter === "pending");
   const [loading, setLoading] = useState(false);
   const [actioningId, setActioningId] = useState(null);
+  // Org Chart head (not superadmin): "For me" / "All under my team" --
+  // every leave their people filed, like Cash Advance approvals.
+  const [teamScope, setTeamScope] = useState("me");
+  const [team, setTeam] = useState(null); // { requests, team_size }
+  const [loadingTeam, setLoadingTeam] = useState(false);
+  const showTeamToggle = !hasLeaveModule && (team?.requests?.length || 0) > 0;
 
   const viewerRole = localStorage.getItem("role");
   const [search, setSearch] = useState("");
@@ -78,6 +86,23 @@ export default function LeaveManagement({ embedded = false }) {
     fetchLeaves();
   }, [fetchLeaves]);
 
+  const loadTeam = useCallback(async () => {
+    if (hasLeaveModule) return;
+    try {
+      setLoadingTeam(true);
+      setTeam(await getMyTeamLeave());
+    } catch (error) {
+      console.error("Failed to load team leave:", error);
+      setTeam({ requests: [], team_size: 0 });
+    } finally {
+      setLoadingTeam(false);
+    }
+  }, [hasLeaveModule]);
+
+  useEffect(() => {
+    loadTeam();
+  }, [loadTeam]);
+
   const handleApprove = async (id) => {
     try {
       setActioningId(id);
@@ -89,6 +114,7 @@ export default function LeaveManagement({ embedded = false }) {
           : "Leave request approved.",
       );
       fetchLeaves();
+      loadTeam();
     } catch (error) {
       toast.error(error.response?.data?.detail || "Failed to approve.");
     } finally {
@@ -105,6 +131,7 @@ export default function LeaveManagement({ embedded = false }) {
       await rejectLeaveRequest(id, remarks || undefined);
       toast.success("Leave request rejected.");
       fetchLeaves();
+      loadTeam();
     } catch (error) {
       toast.error(error.response?.data?.detail || "Failed to reject.");
     } finally {
@@ -121,7 +148,34 @@ export default function LeaveManagement({ embedded = false }) {
           Leave Requests
         </h1>
 
-        <ApprovalScopeToggle {...scopeProps} />
+        {showTeamToggle ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex gap-1 rounded-xl bg-surface-hover p-1">
+              {[
+                ["me", `For me (${leaves.length})`],
+                ["team", `All under my team (${team.requests.length})`],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTeamScope(key)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+                    teamScope === key ? "bg-surface text-fg shadow" : "text-fg-muted hover:text-fg"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {teamScope === "team" && (
+              <p className="text-xs text-fg-subtle">
+                Every leave your team filed on the Org Chart. Approve from For me.
+              </p>
+            )}
+          </div>
+        ) : (
+          <ApprovalScopeToggle {...scopeProps} />
+        )}
 
         <SearchInput
           value={search}
@@ -155,6 +209,10 @@ export default function LeaveManagement({ embedded = false }) {
         )}
       </div>
 
+      {showTeamToggle && teamScope === "team" ? (
+        <LeaveTeamView requests={team.requests} loading={loadingTeam} search={search} />
+      ) : (
+      <>
       <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-surface-hover text-fg-muted">
@@ -272,6 +330,8 @@ export default function LeaveManagement({ embedded = false }) {
       </div>
 
       <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      </>
+      )}
     </div>
   );
 }
