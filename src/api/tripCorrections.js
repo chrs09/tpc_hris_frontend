@@ -29,11 +29,3 @@ export const getHelperChangesForMe = async () =>
 
 export const cancelTripCorrection = async (id) =>
   (await api.post(`/trip-corrections/${id}/cancel`)).data;
-
-// Trip correction cutoff: a month closes this many days after month end
-// (corrections allowed until the earlier of payment date and closing).
-export const getCorrectionClosing = async () =>
-  (await api.get("/trip-corrections/closing")).data;
-
-export const setCorrectionClosing = async (closeDays) =>
-  (await api.put("/trip-corrections/closing", { close_days: closeDays })).data;

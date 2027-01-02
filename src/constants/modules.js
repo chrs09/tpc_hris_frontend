@@ -307,6 +307,13 @@ export const MODULE_GROUPS = [
         path: "/dashboard/finance/expense-summary",
       },
       {
+        // Close / reopen a month (app/services/closing_period.py). Can edit:
+        // Yes = can close and reopen; No = sees the closing date and history.
+        key: "closing_period",
+        label: "Closing Period (close / reopen a month)",
+        path: "/dashboard/finance/closing-period",
+      },
+      {
         // Stock items (auto parts...) kept by the stock keeper, issued to
         // trucks (app/api/finance/stock_issuance.py). Moved from Fleet
         // Management; the old fleet_management.stock_issuance tick still

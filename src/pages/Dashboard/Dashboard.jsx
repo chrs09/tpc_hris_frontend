@@ -68,6 +68,7 @@ import ExpenseCategories from "../Finance/ExpenseCategories";
 import CostCenters from "../Finance/CostCenters";
 import ExpenseParticulars from "../Finance/ExpenseParticulars";
 import ExpenseSummary from "../Finance/ExpenseSummary";
+import ClosingPeriod from "../Finance/ClosingPeriod";
 import StockIssuance from "../Finance/StockIssuance";
 import Empties from "../Inventory/Empties";
 import InventorySetup from "../Inventory/InventorySetup";
@@ -264,6 +265,7 @@ const Dashboard = () => {
           <Route path="finance/cost-centers" element={<CostCenters />} />
           <Route path="finance/particulars" element={<ExpenseParticulars />} />
           <Route path="finance/expense-summary" element={<ExpenseSummary />} />
+          <Route path="finance/closing-period" element={<ClosingPeriod />} />
           <Route path="finance/stock-issuance" element={<StockIssuance />} />
           <Route path="inventory" element={<Navigate to="/dashboard/inventory/stock" replace />} />
           <Route path="inventory/stock" element={<StockOnHand />} />

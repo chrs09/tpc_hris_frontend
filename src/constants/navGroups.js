@@ -507,6 +507,14 @@ export function getNavGroups(role) {
           moduleKey: "finance.expense_summary",
         },
         {
+          // Close a month after it ends: its transactions are locked until
+          // it's reopened. Superadmin, or ticked per person on the Org Chart.
+          label: "Closing Period",
+          path: "/dashboard/finance/closing-period",
+          roles: ["superadmin"],
+          moduleKey: "finance.closing_period",
+        },
+        {
           label: "Expenses",
           path: "/dashboard/finance/expenses",
           roles: ["superadmin"],
