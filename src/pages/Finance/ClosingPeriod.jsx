@@ -44,10 +44,11 @@ const LOCKED = [
   "Trip expenses and trip charges",
   "Stock issuance and inventory",
   "Loans and cash advance releases",
+  "Corrections to completed fuel requests",
 ];
 const STILL_OPEN = [
   "Paying an old expense with a payment date in an open month",
-  "Finishing a fuel request already issued. Completed ones can't be edited",
+  "Finishing a fuel request already issued",
   "Attendance, overtime and leave, until their payroll is locked",
 ];
 

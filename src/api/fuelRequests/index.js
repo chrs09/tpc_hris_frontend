@@ -117,3 +117,12 @@ export const cancelMyFuelRequest = async (id) => (await api.post(`/fuel-requests
 export const cancelMyFuelCode = async (id, reason) =>
   (await api.post(`/fuel-requests/${id}/cancel-code`, { reason })).data;
 
+
+// Finance corrects the receipt's liters / total amount (original values
+// are kept in `corrections`). Receipt waiting to be confirmed: applies at
+// once. Completed: waits for someone else's approval (superadmin: applies).
+export const correctFuelReceipt = async (id, { liters, amount, reason }) =>
+  (await api.post(`/fuel-requests/${id}/correct`, { liters: Number(liters), amount: Number(amount), reason })).data;
+
+export const decideFuelCorrection = async (id, correctionId, approve, note) =>
+  (await api.post(`/fuel-requests/${id}/corrections/${correctionId}/decide`, { approve, note: note || null })).data;

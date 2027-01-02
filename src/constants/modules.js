@@ -287,6 +287,10 @@ export const MODULE_GROUPS = [
         label: "Fuel Requests",
         // Lives in Approvals -> Fuel Request now (same access key).
         path: "/dashboard/approvals?tab=fuel_request",
+        children: [
+          // Superadmin always; a role never grants it.
+          { key: "fuel_correct", label: "Correct receipt figures (Finance)" },
+        ],
       },
     ],
   },

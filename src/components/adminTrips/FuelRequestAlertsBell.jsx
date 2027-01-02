@@ -16,7 +16,7 @@ const PAGE_PATH = "/dashboard/approvals?tab=fuel_request";
 
 // A request can need action twice (new request, then its receipt), so
 // "seen" is tracked per request + status.
-const keyOf = (item) => `${item.id}:${item.status}`;
+const keyOf = (item) => `${item.id}:${item.status}:${item.correction_pending ? "c" : ""}`;
 
 /**
  * Bell for driver fuel requests needing the coordinator admin: new
@@ -53,6 +53,8 @@ export default function FuelRequestAlertsBell() {
         toast(
           newOnes.length > 1
             ? `${newOnes.length} fuel requests need attention.`
+            : first.correction_pending
+              ? `A fuel correction for ${first.driver_name || "a driver"} needs approval.`
             : first.status === "receipt_submitted"
               ? `${first.driver_name || "A driver"} sent a fuel receipt.`
               : `${first.driver_name || "A driver"} requested fuel (${first.plate_number}).`,
@@ -149,7 +151,7 @@ export default function FuelRequestAlertsBell() {
               <div className="border-b border-border px-4 py-3">
                 <p className="text-sm font-semibold text-fg">Fuel Requests</p>
                 <p className="text-xs text-fg-subtle">
-                  New requests and receipts to check.
+                  New requests, receipts to check and corrections to approve.
                 </p>
               </div>
 
@@ -170,7 +172,9 @@ export default function FuelRequestAlertsBell() {
                         {item.driver_name || "-"} · {item.plate_number}
                       </p>
                       <p className="text-xs text-fg-muted">
-                        {item.status === "receipt_submitted"
+                        {item.correction_pending
+                          ? "Finance correction to approve"
+                          : item.status === "receipt_submitted"
                           ? `Receipt to check · sent ${item.receipt_submitted_at}`
                           : `Needs a fuel code · ${item.city}`}
                       </p>

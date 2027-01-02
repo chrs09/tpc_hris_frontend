@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import SectionTabs from "../../components/ui/sectionTabs/SectionTabs";
 import ApprovalProgress from "../../components/approvals/ApprovalProgress";
 import ApprovedBy from "../../components/approvals/ApprovedBy";
+import FuelCorrections from "../../components/fleet/FuelCorrections";
 import { confirmDialog, promptDialog } from "../../components/ui/dialog/dialogService";
 import usePagination from "../../hooks/usePagination";
 import Pagination from "../../components/ui/pagination/Pagination";
@@ -70,6 +71,7 @@ const FILTERS = [
   { key: "awaiting_approval", label: "Awaiting Approval" },
   { key: "open", label: "In Progress" },
   { key: "completed", label: "Completed" },
+  { key: "correction_pending", label: "Corrections to Approve" },
   { key: "declined", label: "Declined" },
   { key: "unused", label: "Expired / Cancelled" },
   { key: "", label: "All" },
@@ -269,6 +271,13 @@ export default function FuelRequests({ embedded = false }) {
                   </td>
                   <td className="px-4 py-3">
                     <StatusPill status={statusKey(req)} />
+                    {(req.correction_pending || req.corrections?.some((c) => c.status === "applied")) && (
+                      <span
+                        className={`mt-1 block text-xs font-medium ${req.correction_pending ? "text-warning" : "text-fg-subtle"}`}
+                      >
+                        {req.correction_pending ? "Correction to approve" : "Corrected by Finance"}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
@@ -350,8 +359,10 @@ export function FuelRequestModal({ requestId, onClose, onChanged }) {
       toast.success(successMessage);
       if (updated?.id) setReq(updated);
       await onChanged();
+      return true;
     } catch (error) {
       toast.error(getErrorMessage(error));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -711,6 +722,10 @@ export function FuelRequestModal({ requestId, onClose, onChanged }) {
                             : null
                         }
                       />
+                      <Info
+                        label="Price per liter"
+                        value={req.price_per_liter != null ? `₱${Number(req.price_per_liter).toFixed(2)}` : null}
+                      />
                     </div>
                     {req.actual_liters != null &&
                       req.liters != null &&
@@ -756,6 +771,8 @@ export function FuelRequestModal({ requestId, onClose, onChanged }) {
                 )}
               </section>
             )}
+
+            <FuelCorrections req={req} run={run} busy={busy} />
 
             {isSuperAdmin && ["issued", "returned"].includes(req.status) && (
               <section className="space-y-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
