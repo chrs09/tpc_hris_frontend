@@ -13,7 +13,7 @@ export const getEmployeesWithAccess = async (department) => {
 // viewAllKeys (optional): keys where they see everyone's records instead
 // of only the ones they encoded (e.g. Finance -> Expense).
 // tripGroups (optional): "CDC" / "CPDC" -- the trips of those drivers' and
-// helpers' departments they see on the Trip Dashboard ([] = all). Leave
+// helpers' departments they see in Trip Management ([] = all). Leave
 // it out to keep what they had.
 export const setEmployeeModuleAccess = async (
   employeeId,

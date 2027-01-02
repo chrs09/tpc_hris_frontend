@@ -232,7 +232,7 @@ const TripDashboard = () => {
         {tripGroups.length > 1 && tab !== "fix" && (
           <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
             <span className="text-xs font-medium text-fg-muted">Location</span>
-            {[{ key: "", name: "All" }, ...tripGroups.map((g) => ({ key: g, name: g }))].map((g) => (
+            {[{ key: "", name: "All" }, ...tripGroups.map((g) => ({ key: g, name: g === "WINGVAN" ? "Wing van" : g }))].map((g) => (
               <button
                 key={g.key || "all"}
                 type="button"

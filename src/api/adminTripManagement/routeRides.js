@@ -21,6 +21,10 @@ export const assignRouteRide = async ({ riderUserId, tripId, notes }) =>
 export const addManualRouteRide = async (payload) =>
   (await api.post("/admin/route-rides/manual", payload)).data;
 
+// Drivers to pick (only the CDC / CPDC ones this person works with).
+export const getRouteRideRiders = async () =>
+  (await api.get("/admin/route-rides/riders")).data;
+
 export const getRouteRides = async (params = {}) =>
   (await api.get("/admin/route-rides", { params })).data;
 

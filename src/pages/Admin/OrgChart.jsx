@@ -970,11 +970,12 @@ const OWN_RECORD_MODULES = {
 };
 
 // What an org unit's head can approve (app/services/approval_chain.py).
-// Trip Dashboard access: whose trips they see, by the drivers' and
+// Trip Management access: whose trips they see, by the drivers' and
 // helpers' departments (backend app/services/hub_scope.py).
 const TRIP_GROUPS = [
   { key: "CDC", hint: "CdcDriver + CdcHelper" },
   { key: "CPDC", hint: "CpdcDriver + CpdcHelper" },
+  { key: "WINGVAN", label: "Wing van", hint: "WingvanDriver" },
 ];
 
 const APPROVAL_TYPES = [
@@ -1090,8 +1091,8 @@ function AccessPanel({ person, onClose, onSaved }) {
   useEffect(() => {
     setPayrollGroups(new Set(initialPayrollGroups));
   }, [initialPayrollGroups]);
-  // Trip Dashboard: CDC / CPDC -- the trips of those drivers' and helpers'
-  // departments they see (none ticked = all).
+  // Trip Management: CDC / CPDC / Wing van -- the drivers, helpers and trips of those
+  // departments they see on every page (none or all ticked = all).
   const initialTripGroups = useMemo(() => new Set(person.trip_groups || []), [person]);
   const [tripGroups, setTripGroups] = useState(initialTripGroups);
   useEffect(() => {
@@ -1175,7 +1176,7 @@ function AccessPanel({ person, onClose, onSaved }) {
         [...effectiveReadOnly],
         keys.has("payroll.payroll") ? [...payrollGroups] : [],
         [...viewAll].filter((k) => keys.has(k)),
-        keys.has("trip_management.trip_dashboard") ? [...tripGroups] : [],
+        [...keys].some((k) => k.startsWith("trip_management.")) ? [...tripGroups] : [],
       );
       toast.success(`Access saved for ${person.name}.`);
       await onSaved();
@@ -1271,6 +1272,36 @@ function AccessPanel({ person, onClose, onSaved }) {
                       {onCount < all.length ? "All" : "None"}
                     </button>
                   </div>
+                  {/* One choice for every Trip Management page. */}
+                  {group.key === "trip_management" && onCount > 0 && (
+                    <div className="mb-2 rounded-lg border border-border bg-surface-hover p-2.5">
+                      <p className="text-xs font-semibold text-fg">Drivers and trips they can view</p>
+                      <p className="mb-1.5 text-[11px] text-fg-subtle">
+                        {tripGroups.size > 0 && tripGroups.size < TRIP_GROUPS.length
+                          ? `The pages ticked below show only ${TRIP_GROUPS.filter((g) => tripGroups.has(g.key))
+                              .map((g) => g.label || g.key)
+                              .join(" and ")} drivers and trips.`
+                          : "The pages ticked below show all drivers and trips."}
+                      </p>
+                      <div className="space-y-1">
+                        {TRIP_GROUPS.map((g) => (
+                          <label key={g.key} className="flex cursor-pointer items-center gap-2 text-xs text-fg">
+                            <input
+                              type="checkbox"
+                              className="h-3.5 w-3.5 accent-primary"
+                              checked={tripGroups.has(g.key)}
+                              onChange={() => toggleTripGroup(g.key)}
+                            />
+                            <span className="font-semibold">{g.label || g.key}</span>
+                            <span className="text-fg-subtle">{g.hint}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-fg-subtle">
+                        All or none ticked = everyone, other drivers (e.g. dump truck) included.
+                      </p>
+                    </div>
+                  )}
                   {group.submodules.map((sub) => (
                     <div key={sub.key}>
                       <ToggleRow
@@ -1315,42 +1346,6 @@ function AccessPanel({ person, onClose, onSaved }) {
                                 </button>
                               );
                             })}
-                          </div>
-                        )}
-                      {moduleKey(group.key, sub.key) === "trip_management.trip_dashboard" &&
-                        keys.has("trip_management.trip_dashboard") && (
-                          <div className="mb-2 ml-5 rounded-lg border border-border bg-surface-hover p-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-fg">Trips they can view</p>
-                              {tripGroups.size > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => setTripGroups(new Set())}
-                                  className="text-[11px] font-medium text-primary hover:underline"
-                                >
-                                  All
-                                </button>
-                              )}
-                            </div>
-                            <p className="mb-1.5 text-[11px] text-fg-subtle">
-                              {tripGroups.size
-                                ? `Only trips of ${[...tripGroups].sort().join(" and ")} drivers and helpers.`
-                                : "None ticked = all trips."}
-                            </p>
-                            <div className="space-y-1">
-                              {TRIP_GROUPS.map((g) => (
-                                <label key={g.key} className="flex cursor-pointer items-center gap-2 text-xs text-fg">
-                                  <input
-                                    type="checkbox"
-                                    className="h-3.5 w-3.5 accent-primary"
-                                    checked={tripGroups.has(g.key)}
-                                    onChange={() => toggleTripGroup(g.key)}
-                                  />
-                                  <span className="font-semibold">{g.key}</span>
-                                  <span className="text-fg-subtle">{g.hint}</span>
-                                </label>
-                              ))}
-                            </div>
                           </div>
                         )}
                       {moduleKey(group.key, sub.key) === "payroll.payroll" &&

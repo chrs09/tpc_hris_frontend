@@ -7,11 +7,11 @@ import SearchInput from "../../components/ui/searchInput/SearchInput";
 import { confirmDialog } from "../../components/ui/dialog/dialogService";
 import { usePageCanEdit } from "../../hooks/usePageCanEdit";
 import { matchesSearch } from "../../utils/search";
-import { getAssignableUsers } from "../../api/users";
 import { getRateProfiles } from "../../api/adminTripManagement/tripMaintenance";
 import {
   addManualRouteRide,
   editRouteRide,
+  getRouteRideRiders,
   getRouteRides,
   removeRouteRide,
 } from "../../api/adminTripManagement/routeRides";
@@ -67,8 +67,8 @@ export default function RouteRidesPage() {
   }, [load]);
 
   useEffect(() => {
-    getAssignableUsers()
-      .then((list) => setDrivers((list || []).filter((u) => u.role === "driver" && u.is_active)))
+    getRouteRideRiders()
+      .then((list) => setDrivers(list || []))
       .catch(() => setDrivers([]));
     getRateProfiles()
       .then((list) => setCategories((list || []).filter((c) => c.is_active)))
